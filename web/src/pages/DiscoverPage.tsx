@@ -175,8 +175,8 @@ function Opening({ cover, pending }: { cover: CoverData | undefined; pending: bo
 
           <div className="flex items-center justify-between gap-4">
             {isGlass ? (
-              <GlassBadge tone="dark" icon={<Sparkles className="size-3.5" />}>
-                {site?.name || 'TripHub'} · 旅行路线与真实足迹
+              <GlassBadge tint={0.58} className="h-7 w-56 bg-black/50 text-white">
+                {`${site?.name || 'TripHub'} · 旅行路线与真实足迹`}
               </GlassBadge>
             ) : (
               <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-black/45 px-3 text-xs font-medium text-white/90 ring-1 ring-white/20 backdrop-blur-md">
@@ -235,7 +235,11 @@ function Opening({ cover, pending }: { cover: CoverData | undefined; pending: bo
             <div className="lg:col-span-5 lg:justify-self-end">
               <Link to={`/trips/${hero.id}`} className="group block w-full max-w-md">
                 {isGlass ? (
-                  <GlassCard tone="dark" className="p-4 transition-transform duration-300 group-hover:-translate-y-0.5 sm:p-5">
+                  <GlassCard
+                    tint={0.58}
+                    optics={{ tintColor: '#1c1c1e', borderColor: '#ffffff', borderAlpha: 0.38 }}
+                    className="rounded-2xl p-4 !text-white transition-transform duration-300 group-hover:-translate-y-0.5 sm:p-5"
+                  >
                     <div className="flex items-center justify-between gap-2 text-xs text-white/75">
                       <span className="inline-flex items-center gap-1.5 font-semibold text-white">
                         <span className="size-1.5 rounded-full bg-emerald-400" />
