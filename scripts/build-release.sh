@@ -6,6 +6,11 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="${1:-$(git -C "$ROOT" describe --tags --always 2>/dev/null || echo dev)}"
+# workflow_dispatch 按分支触发时，若传入的是分支名而非 vX.Y.Z 版本号，则读取 CHANGELOG.md 最新正式版本号
+if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]] && [ -f "$ROOT/CHANGELOG.md" ]; then
+  cl_ver="$(awk '/^## v[0-9]+\.[0-9]+\.[0-9]+/{print $2; exit}' "$ROOT/CHANGELOG.md")"
+  [ -z "$cl_ver" ] || VERSION="$cl_ver"
+fi
 # 版本号用于目录名、文件名和镜像标签，只保留安全字符（feature/x -> feature-x）
 VERSION="$(printf '%s' "$VERSION" | tr -c 'A-Za-z0-9_.-' '-')"
 OUT="$ROOT/dist/triphub-$VERSION"
