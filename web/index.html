@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="journal" data-mode="light">
+<html lang="zh-CN" data-theme="glass" data-mode="light">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -9,20 +9,21 @@
     <meta name="apple-mobile-web-app-title" content="TripHub" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#fbf6ea" />
+    <meta name="theme-color" content="#f4f6fb" />
     <script>
       // 外观：首次绘制前套用保存的主题与深浅色，避免先闪一下默认主题（逻辑与 src/theme/runtime.ts 的 readPref 一致）。
-      // 默认「手帐 · 浅色」；没明确选过深浅色时用该主题的默认模式（暮色、夜航是深色）
+      // 默认「液态玻璃 · 晶透（浅色）」；没明确选过深浅色时用该主题的默认模式（暮色、夜航是深色）
       ;(function () {
         // [浅色 paper, 深色 paper, 默认模式]
         var paper = {
+          glass: ['#f4f6fb', '#090b10', 'light'],
           journal: ['#fbf6ea', '#1b1714', 'light'],
           camp: ['#fbf8ec', '#121712', 'light'],
           coast: ['#f9f8f4', '#0e1621', 'light'],
           dusk: ['#f6eee8', '#1d1411', 'dark'],
           voyage: ['#f3f1ec', '#0b0b0a', 'dark'],
         }
-        var theme = 'journal'
+        var theme = 'glass'
         var mode = ''
         try {
           var p = JSON.parse(localStorage.getItem('triphub.theme') || 'null')

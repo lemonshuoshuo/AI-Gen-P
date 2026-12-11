@@ -1,13 +1,14 @@
 # TripHub 视觉规范 · 多主题
 
-TripHub 有五套主题，每套都有设计过的浅色与深色模式（不是简单反相）。第一次打开是 **手帐 · 浅色（纸页）**，不看系统深浅色；「跟随系统」要在外观里主动选。
+TripHub 有六套主题（新增 Apple 液态玻璃默认主题，并完整保留原有五套经典主题），每套都有精心设计的浅色与深色模式（不是简单反相）。第一次打开是 **液态玻璃 · 浅色（晶透）**，不看系统深浅色；「跟随系统」要在外观里主动选。
 所有令牌在 `web/src/index.css`（登记名字与默认值）和 `web/src/styles/themes.css`（每个主题 × 模式的数值），
 公共组件在 `web/src/components/ui/index.tsx` 与 `web/src/styles/components.css`，主题运行时在 `web/src/theme/`。
 页面只组合令牌和组件，不另起一套颜色、字号或形状。
 
 | id | 名称 | 为谁设计 | 默认模式 | 浅色 / 深色 | 强调色 | 标题字体 |
 |---|---|---|---|---|---|---|
-| `journal` | 手帐 Journal（**站点默认**） | 所有人 | 浅 | 纸页 / 灯下 | 砖红 | Fraunces + 霞鹜文楷 |
+| `glass` | 液态玻璃 Liquid Glass（**站点默认 · Apple 风**） | 所有人、现代极简 | 浅 | 晶透 / 星夜 | Apple 蓝（#0071e3 / #0a84ff） | SF Pro Display / Plus Jakarta Sans + 苹方 |
+| `journal` | 手帐 Journal | 纸本手账爱好者 | 浅 | 纸页 / 灯下 | 砖红 | Fraunces + 霞鹜文楷 |
 | `camp` | 山野 Camp | 周末、户外、年轻人 | 浅 | 日野 / 营火 | 松林绿 + 万寿菊黄 | Bricolage Grotesque + 系统黑体 |
 | `coast` | 晴海 Coast | 海岛、夏天、博主 | 浅 | 晴日 / 夜潮 | 爱琴海蓝 + 珊瑚 | Instrument Serif + 系统黑体 |
 | `dusk` | 暮色 Dusk | 情侣、纪念 | 深 | 晨粉 / 暮色 | 腮红粉 | Newsreader + 思源宋体 |
@@ -23,7 +24,7 @@ TripHub 有五套主题，每套都有设计过的浅色与深色模式（不是
 
 ## 2. 运行机制
 
-- `<html data-theme="journal|camp|coast|dusk|voyage" data-mode="light|dark">`。偏好 `{ theme, mode: 'system' | 'light' | 'dark', modeChosen }` 存在 localStorage `triphub.theme`，默认 `{ journal, light, modeChosen: false }`，只保存在本设备。
+- `<html data-theme="glass|journal|camp|coast|dusk|voyage" data-mode="light|dark">`。偏好 `{ theme, mode: 'system' | 'light' | 'dark', modeChosen }` 存在 localStorage `triphub.theme`，默认 `{ glass, light, modeChosen: false }`，只保存在本设备。
 - **深浅色跟着主题，直到用户自己选**：`modeChosen = false` 时，换主题就换成该主题设计时的模式（`THEMES[id].defaultMode`：暮色、夜航是深色，其余浅色），所以选「夜航」看到的就是夜航；用户在任何入口选过「跟随系统 / 浅色 / 深色」后（`setMode` / `toggleMode`），换主题都保持这个选择。设置页可以「改回跟着主题」（`setThemePref({ modeChosen: false })`）。主题卡片和快捷菜单用 `modeForTheme(id)` 预告「选用后」是哪个模式。
 - `web/index.html` 里的内联脚本在首次绘制前按同样的规则写好属性、`color-scheme`、`<meta name="theme-color">`（= 该主题该模式的 paper），不会先闪一下默认主题（逻辑与 `runtime.ts` 的 `readPref` 一致，改一处要同步另一处）。
 - `web/src/theme/runtime.ts`：`useTheme()`（zustand）读写偏好；`setTheme` / `setMode` / `toggleMode` / `setThemePref`；「跟随系统」实时响应 `prefers-color-scheme`；多个标签页同步；每次变化在 `window` 上派发 **`triphub:theme`** 事件（`onThemeChange(cb)` 订阅），供地图等非 React 代码使用；`getResolvedTheme()` 读当前生效的主题。
@@ -142,6 +143,7 @@ TripHub 有五套主题，每套都有设计过的浅色与深色模式（不是
 
 ## 6. 主题说明
 
+- **液态玻璃 Liquid Glass（默认）**：Apple Human Interface Guidelines 现代液态玻璃风格。浅色「晶透」为银雾白底配柔光弥散渐变、半透明磨砂玻璃面板与顶部光学高光边缘（specular rim）；深色「星夜」为深空黑底配星夜冷光折射。集成零外部依赖的 WebGL2 实时折射引擎（`web/src/components/liquid-glass/`，含 `GlassLens` 滑动放大透镜、`GlassPillButton` 液态胶囊按钮、`GlassCard` 悬浮折射卡与 `GlassBadge` 玻璃徽章），在分段选择、Tab 栏与首屏主操作上呈现真实的边缘折射、色散与弹性形变。标题与正文采用 SF Pro / Plus Jakarta Sans + 苹方无衬线体系。
 - **手帐 Journal**：米白纸、砖红墨水、虚线打孔线。卡片与选项是虚线纸片，选中变实线 + 略微歪着的方形「邮戳」勾。按钮 6px 圆角。标题 Fraunces + 霞鹜文楷，游记正文霞鹜文楷。深色「灯下」是可可色的暖墨底，不是反相。
 - **山野 Camp**：奶油、松林绿、万寿菊黄。大圆角实心卡 + 柔和阴影，胶囊按钮，主按钮与选中徽章是金色；Tab 是胶囊分段；标签用 DM Mono。标题 Bricolage Grotesque 650 + 系统黑体（粗）。焦点环 3px：深色「营火」是金色；浅色「日野」改用松绿 `brand-600`（金色在奶油底上只有约 1.7:1，键盘焦点看不清）。
 - **晴海 Coast**：盐白、爱琴海蓝，珊瑚只在「太阳」时刻（accent、GPS 轨迹、当前位置）。白色卡片 + 柔和阴影，照片大圆角（`rounded-image` 24px）。标题 Instrument Serif（只有 400，不加粗）+ 系统黑体常规字重。地图保留最多色彩。

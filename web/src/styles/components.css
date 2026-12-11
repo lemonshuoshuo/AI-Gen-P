@@ -1,13 +1,7 @@
 /*
  * 公共组件的主题化样式（components/ui 使用；页面也可以直接用这些类）。
- * 形状、描边、底色都读 styles/themes.css 里的主题变量，所以同一个组件在手帐里是虚线纸片、
- * 在山野里是圆润的实心卡片、在夜航里是细线——组件的 API 不变。
- * 放在 components 层：页面传入的 Tailwind 工具类（utilities 层）总能覆盖这里。
- *
- * 选中态统一规则（docs/DESIGN.md「选中态」）：强调色描边 + 浅色底纹 + 实心勾选徽章 + 强调色标题；
- * 未选中的标题保持 ink-900，绝不把未选中项变灰。
- * 状态挂在 aria 属性上：[aria-checked=true] / [aria-selected=true] / [aria-pressed=true] /
- * [aria-current=page|true]，或者 .is-selected（selectedClass() 会加上）。
+ * 形状、描边、底色都读 styles/themes.css 里的主题变量，所以同一个组件在液态玻璃里是带高光折射边缘的毛玻璃、
+ * 在手帐里是虚线纸片、在山野里是圆润的实心卡片、在夜航里是细线——组件的 API 不变。
  */
 
 @layer components {
@@ -16,6 +10,15 @@
     border-radius: var(--radius-btn);
     font-weight: var(--btn-weight);
     letter-spacing: var(--btn-tracking);
+    transition:
+      background-color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      scale 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .th-btn:active:not(:disabled) {
+    scale: 0.98;
   }
   .th-btn-primary {
     background-color: var(--btn-primary-bg);
@@ -33,7 +36,6 @@
     background-color: var(--color-ink-900);
     color: var(--color-paper);
   }
-  /* 实心按钮悬停 / 按下：朝黑色压暗一档（浅色、深色模式下都看得出） */
   .th-btn-primary:hover:not(:disabled) {
     background-color: color-mix(in oklab, var(--btn-primary-bg) 88%, var(--btn-hover-mix));
   }
@@ -50,7 +52,7 @@
   .th-btn-accent:active:not(:disabled),
   .th-btn-danger:active:not(:disabled),
   .th-btn-dark:active:not(:disabled) {
-    filter: brightness(0.94);
+    filter: brightness(0.95);
   }
   :is(.th-btn-primary, .th-btn-accent, .th-btn-danger, .th-btn-dark):disabled {
     background-color: var(--color-ink-200);
@@ -63,14 +65,13 @@
   .th-btn-secondary:hover:not(:disabled) {
     background-color: var(--color-ink-200);
   }
-  /* 细线按钮：山野、暮色是 ink-900 描边（Raus / Hôtel Weekend 的次要按钮），其他主题是 ink-300 细线 */
   .th-btn-outline {
     border: 1px solid var(--btn-outline-border);
     background-color: transparent;
     color: var(--color-ink-900);
   }
   .th-btn-outline:hover:not(:disabled) {
-    border-color: var(--color-ink-900);
+    border-color: var(--color-ink-400);
     background-color: color-mix(in oklab, var(--color-ink-900) 5%, transparent);
   }
   .th-btn-ghost {
@@ -104,7 +105,7 @@
     border-color: var(--color-ink-300);
   }
   .th-field:focus {
-    border-color: var(--color-brand-600);
+    border-color: var(--color-brand-500);
     background-color: var(--color-surface);
     box-shadow: 0 0 0 3px var(--field-focus-ring);
     outline: none;
@@ -116,6 +117,108 @@
     border: var(--card-border-width) var(--card-border-style) var(--card-border);
     background-color: var(--card-bg);
     box-shadow: var(--card-shadow);
+  }
+
+  /* ---------------- 液态玻璃主题专属光学质感增强 ---------------- */
+  [data-theme='glass'] .th-card {
+    backdrop-filter: blur(26px) saturate(1.8);
+    -webkit-backdrop-filter: blur(26px) saturate(1.8);
+    box-shadow:
+      inset 0 1px 0 0 var(--glass-rim-top),
+      inset 0 -0.5px 0 0 var(--glass-rim-bottom),
+      0 0 0 0.5px var(--glass-panel-outline),
+      var(--th-shadow-card);
+  }
+  [data-theme='glass'] :is(.th-option, .th-sel-card) {
+    backdrop-filter: blur(24px) saturate(1.75);
+    -webkit-backdrop-filter: blur(24px) saturate(1.75);
+    box-shadow:
+      inset 0 1px 0 0 var(--glass-rim-top),
+      0 0 0 0.5px var(--glass-panel-outline),
+      var(--option-shadow);
+  }
+  [data-theme='glass'] .th-btn-primary,
+  [data-theme='glass'] .th-btn-accent {
+    box-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 0.32),
+      0 1px 2px rgb(0 113 227 / 0.18),
+      0 6px 18px -6px rgb(0 113 227 / 0.38);
+  }
+  [data-theme='glass'] .th-btn-outline,
+  [data-theme='glass'] .th-btn-secondary {
+    background-color: var(--glass-panel-bg);
+    border: 1px solid var(--glass-panel-border);
+    backdrop-filter: blur(20px) saturate(1.7);
+    -webkit-backdrop-filter: blur(20px) saturate(1.7);
+    box-shadow:
+      inset 0 1px 0 0 var(--glass-rim-top),
+      0 0 0 0.5px var(--glass-panel-outline),
+      0 2px 8px -2px rgb(15 23 42 / 0.06);
+  }
+  [data-theme='glass'] .th-btn-outline:hover:not(:disabled),
+  [data-theme='glass'] .th-btn-secondary:hover:not(:disabled) {
+    background-color: var(--glass-panel-strong);
+    border-color: var(--glass-panel-border);
+  }
+  [data-theme='glass'] .th-field {
+    backdrop-filter: blur(18px) saturate(1.6);
+    -webkit-backdrop-filter: blur(18px) saturate(1.6);
+    box-shadow:
+      inset 0 1px 0 0 var(--glass-rim-top),
+      0 1px 2px rgb(15 23 42 / 0.03);
+  }
+  [data-theme='glass'] .th-chip:not(.is-selected):not([aria-checked='true']):not([aria-selected='true']):not([aria-pressed='true']) {
+    backdrop-filter: blur(16px) saturate(1.6);
+    -webkit-backdrop-filter: blur(16px) saturate(1.6);
+    box-shadow:
+      inset 0 1px 0 0 var(--glass-rim-top),
+      0 0 0 0.5px var(--glass-panel-outline);
+  }
+  [data-theme='glass'] :is(.th-seg, .th-tabs) {
+    backdrop-filter: blur(20px) saturate(1.7);
+    -webkit-backdrop-filter: blur(20px) saturate(1.7);
+    box-shadow:
+      inset 0 1px 0 0 var(--glass-rim-top),
+      inset 0 0.5px 1px rgb(0 0 0 / 0.05),
+      0 0 0 0.5px var(--glass-panel-outline);
+  }
+  [data-theme='glass'] :is(.th-seg[data-glass-host], .th-tabs[data-glass-host]) {
+    overflow: visible;
+  }
+  [data-theme='glass'] .th-tabs[data-glass-host] {
+    flex-wrap: wrap;
+  }
+  [data-theme='glass'] [data-lens-managed] {
+    background-color: transparent !important;
+    box-shadow: none !important;
+  }
+  [data-theme='glass'] [data-lens-managed]::after {
+    display: none !important;
+  }
+  [data-theme='glass'] .th-modal-panel {
+    background-color: var(--glass-panel-strong);
+    backdrop-filter: blur(36px) saturate(1.9);
+    -webkit-backdrop-filter: blur(36px) saturate(1.9);
+    box-shadow:
+      inset 0 1px 0 0 var(--glass-rim-top),
+      0 0 0 1px var(--glass-panel-border),
+      var(--th-shadow-float);
+  }
+  [data-theme='glass'] .th-popover {
+    background-color: var(--glass-panel-strong);
+    border-color: var(--glass-panel-border);
+    backdrop-filter: blur(32px) saturate(1.9);
+    -webkit-backdrop-filter: blur(32px) saturate(1.9);
+    box-shadow:
+      inset 0 1px 0 0 var(--glass-rim-top),
+      0 0 0 0.5px var(--glass-panel-outline),
+      var(--th-shadow-float);
+  }
+  [data-theme='glass'] .glass {
+    border-color: var(--glass-panel-outline);
+    box-shadow:
+      inset 0 1px 0 0 var(--glass-rim-top),
+      0 1px 0 0 var(--glass-panel-outline);
   }
 
   /* ---------------- 选项卡片：OptionCard / selectedClass('card') ---------------- */
@@ -143,10 +246,6 @@
     text-align: left;
     color: var(--color-ink-900);
   }
-  /*
-   * 悬停只作用于未选中的卡片（否则刚点选的卡片在指针下会丢掉强调色描边）：
-   * 手帐 / 暮色 / 夜航描边变 ink-300 实线；山野上浮 2px + 浮起阴影；晴海阴影加深
-   */
   :is(.th-option, .th-sel-card):not(:disabled):not([aria-checked='true'], [aria-selected='true'], [aria-pressed='true'], .is-selected):hover {
     border-style: solid;
     border-color: var(--option-hover-border);
@@ -166,7 +265,7 @@
   .th-option-num {
     font-family: var(--font-num);
     font-weight: var(--num-weight);
-    font-size: 1.375rem;
+    font-size: 1.25rem;
     line-height: 1;
     font-variant-numeric: lining-nums tabular-nums;
     color: var(--color-ink-400);
@@ -179,7 +278,7 @@
     font-variation-settings: var(--display-variation);
     font-feature-settings: 'halt' 1;
     font-size: var(--text-card);
-    line-height: 1.3;
+    line-height: 1.35;
     color: var(--color-ink-900);
     transition: color 0.25s;
   }
@@ -197,7 +296,7 @@
     color: var(--color-brand-600);
   }
 
-  /* 勾选徽章：未选中是空心圆 / 方框（ink-300），选中是实心 + 勾（手帐是略微歪着的方形邮戳） */
+  /* 勾选徽章 */
   .th-check {
     display: inline-flex;
     width: 1.375rem;
@@ -242,10 +341,10 @@
   /* ---------------- 筛选 chip：ChoiceChip / selectedClass('chip') ---------------- */
   .th-chip {
     display: inline-flex;
-    height: 2rem;
+    height: 2.125rem;
     flex-shrink: 0;
     align-items: center;
-    gap: 0.3125rem;
+    gap: 0.35rem;
     border-radius: 999px;
     border: 1px solid var(--chip-border);
     background-color: var(--chip-bg);
@@ -281,6 +380,8 @@
 
   /* ---------------- Tab：TabBar / selectedClass('tab') ---------------- */
   .th-tabs {
+    position: relative;
+    isolation: isolate;
     display: flex;
     width: var(--tabs-width);
     max-width: 100%;
@@ -290,7 +391,6 @@
     border-radius: var(--tabs-radius);
     background-color: var(--tabs-bg);
     padding: var(--tabs-pad);
-    /* 底部细线用内阴影画，选中项的下划线压在它上面 */
     box-shadow: inset 0 -1px 0 var(--tabs-border);
   }
   .th-tabs::-webkit-scrollbar {
@@ -301,13 +401,14 @@
     flex-shrink: 0;
     border-radius: var(--tab-radius);
     padding: var(--tab-pad);
-    font-size: 14px;
-    letter-spacing: 0.02em;
+    font-size: 13.5px;
+    letter-spacing: 0.01em;
     white-space: nowrap;
     color: var(--tab-fg);
     transition:
       color 0.2s,
-      background-color 0.2s;
+      background-color 0.2s,
+      box-shadow 0.2s;
   }
   .th-tab:hover {
     color: var(--color-ink-900);
@@ -316,6 +417,11 @@
     background-color: var(--tab-on-bg);
     color: var(--tab-on-fg);
     font-weight: 600;
+  }
+  [data-theme='glass'] .th-tab:is([aria-selected='true'], [aria-checked='true'], [aria-pressed='true'], [aria-current='page'], .is-selected) {
+    box-shadow:
+      0 1px 3px rgb(15 23 42 / 0.08),
+      inset 0 1px 0 0 var(--glass-rim-top);
   }
   .th-tab:is([aria-selected='true'], [aria-checked='true'], [aria-pressed='true'], [aria-current='page'], .is-selected)::after {
     content: '';
@@ -328,11 +434,9 @@
     background-color: var(--tab-bar);
   }
 
-  /* ---------------- 文字筛选：selectedClass('filter') ----------------
-   * 「全部 / 游记 / 路线攻略」这类文字链接也用主题的 Tab 语言：下划线主题（手帐、晴海、夜航）选中项
-   * ink-900 + 600 字重 + 2px 强调色下划线；胶囊主题（山野、暮色）选中项是实心胶囊（请给元素留出 px-3 左右的内边距）。
-   * 未选中是 ink-500（山野 ink-600）——不靠「未选中变灰」表达选中。 */
+  /* ---------------- 文字筛选：selectedClass('filter') ---------------- */
   .th-filter {
+    position: relative;
     border-radius: var(--tab-radius);
     color: var(--tab-fg);
     text-decoration-line: underline;
@@ -342,6 +446,7 @@
     transition:
       color 0.2s,
       background-color 0.2s,
+      box-shadow 0.2s,
       text-decoration-color 0.2s;
   }
   .th-filter:not(:disabled):not([aria-pressed='true'], [aria-checked='true'], [aria-selected='true'], [aria-current='page'], [aria-current='true'], .is-selected):hover {
@@ -353,22 +458,31 @@
     font-weight: 600;
     text-decoration-color: var(--tab-bar);
   }
+  [data-theme='glass'] .th-filter:is([aria-pressed='true'], [aria-checked='true'], [aria-selected='true'], [aria-current='page'], [aria-current='true'], .is-selected) {
+    box-shadow:
+      0 1px 3px rgb(15 23 42 / 0.08),
+      inset 0 1px 0 0 var(--glass-rim-top);
+  }
 
   /* ---------------- 分段选择：Segmented ---------------- */
   .th-seg {
+    position: relative;
+    isolation: isolate;
     display: inline-flex;
     border-radius: 999px;
     border: 1px solid var(--seg-track-border);
     background-color: var(--seg-track-bg);
-    padding: 2px;
+    padding: 3px;
   }
   .th-seg-item {
+    position: relative;
     border-radius: 999px;
     white-space: nowrap;
     color: var(--color-ink-500);
     transition:
       color 0.2s,
-      background-color 0.2s;
+      background-color 0.2s,
+      box-shadow 0.2s;
   }
   .th-seg-item:hover {
     color: var(--color-ink-900);
@@ -377,6 +491,11 @@
     background-color: var(--seg-on-bg);
     color: var(--seg-on-fg);
     font-weight: 600;
+  }
+  [data-theme='glass'] .th-seg-item:is([aria-checked='true'], [aria-selected='true'], [aria-pressed='true'], .is-selected):not([data-lens-managed]) {
+    box-shadow:
+      0 1px 3px rgb(15 23 42 / 0.1),
+      inset 0 1px 0 0 var(--glass-rim-top);
   }
 
   /* ---------------- 列表行：selectedClass('row') ---------------- */
@@ -401,11 +520,7 @@
     font-weight: var(--row-on-weight);
   }
 
-  /* ---------------- 图标描边随主题（lucide） ----------------
-   * --icon-stroke：手帐、晴海 1.5，山野 1.75（配粗 grotesk），暮色 1.25，夜航 1.4。
-   * 页面上常用的描边（1.25 / 1.4 / 1.5 / 1.75 / 默认 2）以 1.5 为基准等比换算成主题的粗细；
-   * 细线装饰图标（< 1.25）和勾选之类的加粗图标（> 2）保持原样；[&_svg]:stroke-[…] 等工具类仍可覆盖 */
-  /* 1.25 常见于 14px 的小图标：暮色（基准 1.25）等比换算后只剩 1.04，设个下限免得细到看不清 */
+  /* ---------------- 图标描边随主题（lucide） ---------------- */
   :where(.lucide)[stroke-width='1.25'] {
     stroke-width: max(1.15, calc(var(--icon-stroke) * 5 / 6));
   }
@@ -424,7 +539,8 @@
 
   @media (prefers-reduced-motion: reduce) {
     .th-option,
-    .th-sel-card {
+    .th-sel-card,
+    .th-btn {
       transition: none;
     }
     :is(.th-option, .th-sel-card):hover {

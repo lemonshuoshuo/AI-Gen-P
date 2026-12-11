@@ -8,6 +8,7 @@ import frauncesLatin from '@fontsource-variable/fraunces/files/fraunces-latin-op
 import bricolageLatin from '@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2?url'
 import instrumentSerifLatin from '@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2?url'
 import newsreaderLatin from '@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2?url'
+import plusJakartaLatin from '@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?url'
 import { Download, Share2 } from 'lucide-react'
 import { Button, Modal, Spinner, buttonClass } from '@/components/ui'
 import { ensureThemeFonts, getResolvedTheme } from '@/theme/runtime'
@@ -116,6 +117,7 @@ const luminance = ([r, g, b]: [number, number, number]) => 0.2126 * r + 0.7152 *
 
 // 各主题数字字体的西文切片与字重范围
 const NUM_FONTS: Record<ThemeId, { url: string; weight: string }> = {
+  glass: { url: plusJakartaLatin, weight: '200 800' },
   journal: { url: frauncesLatin, weight: '100 900' },
   camp: { url: bricolageLatin, weight: '200 800' },
   coast: { url: instrumentSerifLatin, weight: '400' },

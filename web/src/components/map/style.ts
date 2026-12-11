@@ -39,6 +39,22 @@ export interface MapPalette {
 
 // 浅色：去饱和、压低对比，叠在纸色底上；深色：亮度反转 + 色相旋转，叠在夜色底上
 const PALETTES: Record<ThemeId, Record<Mode, MapPalette>> = {
+  glass: {
+    light: {
+      bg: '#e7edf5',
+      paint: { 'raster-saturation': -0.28, 'raster-contrast': -0.04, 'raster-brightness-min': 0.06, 'raster-brightness-max': 1.0, 'raster-hue-rotate': -4, 'raster-opacity': 0.92 },
+      sky: { sky: '#f8fafd', horizon: '#e7edf5', fog: '#e7edf5' },
+      atlas: { fill: '#eaeef6', line: '#b2bccd' },
+      routes: { actual: '#0071e3', planned: '#0e8ec7', track: '#5e5ce6' },
+    },
+    dark: {
+      bg: '#0c1018',
+      paint: { 'raster-saturation': -0.68, 'raster-contrast': 0.08, 'raster-brightness-min': 0.85, 'raster-brightness-max': 0.09, 'raster-hue-rotate': 180, 'raster-opacity': 0.78 },
+      sky: { sky: '#07090e', horizon: '#151a26', fog: '#0c1018' },
+      atlas: { fill: '#151a26', line: '#454f66' },
+      routes: { actual: '#0a84ff', planned: '#64d2ff', track: '#7d7aff' },
+    },
+  },
   journal: {
     light: {
       bg: '#eadcbf',

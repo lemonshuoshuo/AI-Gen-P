@@ -222,24 +222,25 @@ function SectionHead({
   id?: string
 }) {
   return (
-    <header>
-      <div className="flex items-baseline justify-between gap-4 border-t border-ink-200 pt-4">
-        <p className="flex min-w-0 items-baseline gap-4">
-          <span className="eyebrow !text-ink-900">{eyebrow}</span>
-          {count != null && <span className="caption">{count}</span>}
+    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line/70 pb-4">
+      <div className="min-w-0">
+        <p className="flex min-w-0 items-center gap-2">
+          <span className="eyebrow !text-brand-600">{eyebrow}</span>
+          {count != null && (
+            <span className="font-num rounded-full bg-ink-100/90 px-2 py-0.5 text-[11.5px] leading-none text-ink-500">{count}</span>
+          )}
         </p>
-        {aside && <div className="caption shrink-0">{aside}</div>}
+        {title && (
+          <h2 id={id} className="text-display-md mt-1.5 tracking-tight text-ink-900">
+            {title}
+          </h2>
+        )}
       </div>
-      {title && (
-        <h2 id={id} className="text-display-md mt-8 text-ink-900 md:mt-10">
-          {title}
-        </h2>
-      )}
+      {aside && <div className="caption shrink-0">{aside}</div>}
     </header>
   )
 }
 
-/** 大号统计：主题的大数字（font-num text-num）+ 小号单位与标签，之间用竖细线分隔 */
 function BigStat({
   label,
   value,
@@ -253,15 +254,14 @@ function BigStat({
   sub?: ReactNode
   className?: string
 }) {
-  // 「3,103 公里」这类长数字在手机上缩小一档，避免单位被挤到下一行
   const long = (typeof value === 'string' || typeof value === 'number') && String(value).length >= 5
   return (
-    <div className={cn('min-w-0 border-ink-200 py-5 pr-3 md:py-7 md:pr-6', className)}>
-      <p className="eyebrow">{label}</p>
-      <div className="mt-3 flex flex-wrap items-baseline gap-x-2 md:mt-4">
+    <div className={cn('min-w-0 p-4 sm:p-5', className)}>
+      <p className="text-xs font-medium text-ink-500">{label}</p>
+      <div className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
         <span
           className={cn(
-            'font-num leading-none tracking-[-0.01em] whitespace-nowrap text-ink-900',
+            'font-num leading-none font-semibold tracking-tight whitespace-nowrap text-ink-900',
             long ? 'text-[length:var(--text-h2)] sm:text-num' : 'text-num',
           )}
         >
@@ -402,75 +402,60 @@ function Cover({ trip, onScroll }: { trip: TripDetail; onScroll: () => void }) {
 
   if (trip.cover_url)
     return (
-      <section className="relative isolate flex h-[80svh] min-h-[500px] flex-col overflow-hidden bg-ink-100 md:h-[calc(92svh-3.75rem)] md:min-h-[620px]">
-        <CoverImage src={trip.cover_url} alt={trip.title} />
-        <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-black/5" />
-        <div className="relative mx-auto flex w-full max-w-[90rem] flex-1 flex-col justify-end px-4 pb-7 md:px-8 md:pb-10">
-          {kicker}
-          <h1
-            className="text-display-lg animate-slide-up mt-4 max-w-[16em] text-balance text-white [animation-fill-mode:backwards] md:mt-5"
-            style={{ animationDelay: '120ms' }}
-          >
-            <CjkWords text={trip.title} />
-          </h1>
-          <div className="animate-fade-in mt-10 [animation-fill-mode:backwards] md:mt-16" style={{ animationDelay: '360ms' }}>
-            {captions}
+      <section className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 md:pt-7 lg:px-8">
+        <div className="relative isolate flex min-h-[25rem] flex-col justify-end overflow-hidden rounded-3xl bg-ink-100 p-6 shadow-float sm:p-9 md:min-h-[31rem] lg:p-12">
+          <CoverImage src={trip.cover_url} alt={trip.title} />
+          <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/10" />
+          <div className="relative flex w-full flex-col justify-end">
+            {kicker}
+            <h1
+              className="text-display-lg animate-slide-up mt-3.5 max-w-[18em] tracking-tight text-balance text-white [animation-fill-mode:backwards] md:mt-4"
+              style={{ animationDelay: '100ms' }}
+            >
+              <CjkWords text={trip.title} />
+            </h1>
+            <div className="animate-fade-in mt-8 [animation-fill-mode:backwards] md:mt-10" style={{ animationDelay: '260ms' }}>
+              {captions}
+            </div>
           </div>
         </div>
       </section>
     )
 
-  // 没有照片：排版封面——强调色的题字地名（字号封顶在 hero 档）+ 细线邮戳
   const first = places[0]
   const last = places.length > 1 ? places[places.length - 1] : null
   const via = places.slice(1, -1)
-  // 按最长的地名定字号：地名是封面上的题字（强调色），最大用首页 hero 的字号档（≤ 60px），手机上不超过屏宽的约 1/6
-  const longest = Math.max(first?.length ?? 1, last?.length ?? 0)
-  const gutter = 'var(--cover-gutter)'
-  const nameSize = `min(var(--text-hero), 16vw, calc((100vw - ${gutter}) / ${longest} * 0.92))`
   const days = trip.days ? pad2(trip.days) : '—'
   const ring = `TripHub · ${dates || dayjs(trip.created_at).format('YYYY')} · ${phaseEyebrow[trip.phase]} · `
   return (
-    <section className="relative overflow-hidden">
-      <div className="mx-auto flex min-h-[calc(64svh-3.75rem)] max-w-[90rem] flex-col px-4 pt-8 pb-7 [--cover-gutter:2rem] md:min-h-[540px] md:px-8 md:pt-12 md:pb-10 md:[--cover-gutter:4rem]">
+    <section className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 md:pt-8 lg:px-8">
+      <div
+        className="th-card relative flex min-h-[21rem] flex-col justify-between overflow-hidden p-6 sm:p-9 md:min-h-[24rem] lg:p-11"
+        style={{
+          backgroundImage:
+            'radial-gradient(85% 75% at 10% 0%, color-mix(in oklab, var(--color-brand-400) 14%, transparent), transparent 68%), radial-gradient(75% 70% at 95% 100%, color-mix(in oklab, var(--color-sky-400) 12%, transparent), transparent 70%)',
+        }}
+      >
         <div className="flex items-start justify-between gap-6">
           {kicker}
-          <CoverPostmark ring={ring} value={days} unit="DAYS" className="animate-fade-in -mt-1 w-36 shrink-0 text-ink-400 md:w-56" />
+          <CoverPostmark ring={ring} value={days} unit="DAYS" className="animate-fade-in -mt-1 w-28 shrink-0 text-brand-500/45 md:w-36" />
         </div>
-        <div className="flex flex-1 flex-col justify-center py-4 md:py-10">
-          {first ? (
-            <div
-              aria-hidden
-              className="font-display animate-slide-up leading-[1.05] tracking-[-0.01em] text-brand-700 [animation-fill-mode:backwards]"
-              style={{ fontSize: nameSize }}
-            >
-              <p>{first}</p>
-              {last && (
-                <>
-                  <div className="my-3 flex items-center gap-4 md:my-4 md:gap-6">
-                    <span className="h-px flex-1 bg-ink-300" />
-                    {via.length > 0 && (
-                      <span className="eyebrow max-w-[60%] shrink truncate !tracking-[0.2em]">via {via.join(' · ')}</span>
-                    )}
-                    <span className="h-px w-10 bg-ink-300 md:w-28" />
-                  </div>
-                  <p className="text-right">{last}</p>
-                </>
-              )}
-            </div>
-          ) : (
-            <p aria-hidden className="text-display-xl text-ink-300">
-              {dayjs(trip.created_at).format('YYYY')}
+        <div className="my-6">
+          {first && (
+            <p className="mb-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-brand-600">
+              <span>{first}</span>
+              {via.length > 0 && <span className="text-xs font-normal text-ink-500">→ 途经 {via.join(' · ')}</span>}
+              {last && <span>→ {last}</span>}
             </p>
           )}
+          <h1
+            className="text-display-lg animate-slide-up max-w-[16em] tracking-tight text-balance text-ink-900 [animation-fill-mode:backwards]"
+            style={{ animationDelay: '100ms' }}
+          >
+            <CjkWords text={trip.title} />
+          </h1>
         </div>
-        <h1
-          className="text-display-lg animate-slide-up max-w-[13em] text-balance text-ink-900 [animation-fill-mode:backwards]"
-          style={{ animationDelay: '140ms' }}
-        >
-          <CjkWords text={trip.title} />
-        </h1>
-        <div className="mt-8 md:mt-12">{captions}</div>
+        <div>{captions}</div>
       </div>
     </section>
   )
@@ -888,12 +873,11 @@ function TripDetailView() {
       <Cover trip={trip} onScroll={scrollToItinerary} />
 
       {/* 数字 + 简介 */}
-      <div className="mx-auto max-w-[90rem] px-4 md:px-8">
-        <Reveal className="grid grid-cols-2 border-b border-ink-200 md:grid-cols-4">
-          <BigStat label="Days · 天数" value={trip.days || '–'} unit={trip.days ? '天' : undefined} />
+      <div className="mx-auto mt-6 max-w-7xl px-4 sm:px-6 lg:px-8">
+        <Reveal className="th-card grid grid-cols-2 divide-x divide-y divide-line/70 overflow-hidden md:grid-cols-4 md:divide-y-0">
+          <BigStat label="行程天数" value={trip.days || '–'} unit={trip.days ? '天' : undefined} />
           <BigStat
-            className="border-l pl-4 md:pl-8"
-            label={showProgress ? 'Checked · 已打卡/计划' : 'Stops · 地点'}
+            label={showProgress ? '已打卡 / 计划' : '打卡地点'}
             value={
               showProgress ? (
                 <>
@@ -914,15 +898,14 @@ function TripDetailView() {
             }
           />
           <BigStat
-            className="border-t md:border-t-0 md:border-l md:pl-8"
-            label="Distance · 里程"
+            label="总里程"
             value={km.split(' ')[0]}
             unit={km.split(' ')[1]}
           />
-          <BigStat className="border-t border-l pl-4 md:border-t-0 md:pl-8" label="Cities · 城市" value={trip.cities.length} unit="座" />
+          <BigStat label="途经城市" value={trip.cities.length} unit="座" />
         </Reveal>
 
-        <div className="grid gap-y-14 py-14 md:py-24 lg:grid-cols-12 lg:gap-x-8">
+        <div className="grid gap-y-10 py-10 md:py-14 lg:grid-cols-12 lg:gap-x-8">
           {/* 左：同行的人与出处 */}
           <Reveal className="lg:col-span-4">
             <p className="eyebrow">Travellers · 同行</p>
@@ -1229,7 +1212,7 @@ function TripDetailView() {
       </div>
 
       {/* 行程 + 地图：窄屏地图在行程上方（整幅出血）；宽屏地图在右侧吸顶 */}
-      <div className="mx-auto max-w-[90rem] lg:grid lg:grid-cols-12 lg:gap-x-8 lg:px-8">
+      <div className="mx-auto max-w-7xl lg:grid lg:grid-cols-12 lg:gap-x-8 lg:px-8">
         <div ref={mapBoxRef} className="scroll-mt-15 lg:col-span-5 lg:col-start-8 lg:row-start-1">
           <div className="lg:sticky lg:top-[5.25rem]">
             <div className="relative overflow-hidden border-y border-ink-200 lg:rounded-image lg:border-0 lg:ring-1 lg:ring-line">
@@ -1298,7 +1281,7 @@ function TripDetailView() {
             aside={trip.days ? `${trip.days} 天` : undefined}
             title={trip.phase === 'planning' ? '路线安排' : '行程与打卡'}
           />
-          <div className="mt-14 md:mt-20">
+          <div className="mt-8 md:mt-10">
             <Itinerary
               trip={trip}
               groups={groups}
@@ -1331,7 +1314,7 @@ function TripDetailView() {
       </div>
 
       {trip.content && (
-        <section className="mx-auto mt-24 max-w-[90rem] px-4 md:mt-36 md:px-8">
+        <section className="mx-auto mt-16 max-w-7xl px-4 sm:px-6 md:mt-20 lg:px-8">
           <SectionHead eyebrow="Journal · 游记" title="旅途手记" />
           <div className="mt-12 lg:grid lg:grid-cols-12 lg:gap-x-8">
             <div className="prose-trip text-[15.5px] lg:col-span-7 lg:col-start-5 lg:text-[16px]">
@@ -1343,7 +1326,7 @@ function TripDetailView() {
       )}
 
       {gallery.length > 0 && (
-        <section className="mx-auto mt-24 max-w-[90rem] px-4 md:mt-36 md:px-8">
+        <section className="mx-auto mt-16 max-w-7xl px-4 sm:px-6 md:mt-20 lg:px-8">
           <SectionHead
             eyebrow={gallery.length < 3 ? 'More Photographs · 更多照片' : 'Photographs · 照片'}
             count={`${gallery.length} 张`}
@@ -1402,7 +1385,7 @@ function TripDetailView() {
         </section>
       )}
 
-      <section className="mx-auto mt-24 max-w-[90rem] px-4 md:mt-36 md:px-8">
+      <section className="mx-auto mt-16 max-w-7xl px-4 sm:px-6 md:mt-20 lg:px-8">
         <div className="lg:grid lg:grid-cols-12 lg:gap-x-8">
           <div className="lg:col-span-7 lg:col-start-5">
             <CommentSection

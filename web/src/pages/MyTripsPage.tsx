@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Heart, Plus } from 'lucide-react'
+import { ChevronRight, Heart, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, errorMessage, type Phase, type TripCard, type UserBrief, type Visibility } from '@/api'
 import { EmptyNote, FilterLinks, LabelRow, MoreButton, PageHead, TextLink, cityShort } from '@/components/editorial'
@@ -13,14 +13,13 @@ import { flattenPages } from '@/lib/pages'
 
 type TripInvite = { trip: TripCard; from: UserBrief; created_at: string }
 
-/** 邀请行里的小封面：有照片用照片，没有时是强调色淡底纹上的题字城市名（与旅程卡片的排版封面一致） */
 function MiniCover({ trip }: { trip: TripCard }) {
   return (
-    <div className="relative aspect-[4/5] w-14 shrink-0 overflow-hidden rounded-lg bg-brand-50 text-brand-700 sm:w-16">
+    <div className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-brand-50 text-brand-700">
       {trip.cover_url ? (
         <img src={trip.cover_thumb_url || trip.cover_url} alt="" loading="lazy" className="size-full object-cover" />
       ) : (
-        <span className="font-display absolute bottom-2 left-2 text-[1.125rem] leading-none">{cityShort(trip.cities?.[0] ?? '').slice(0, 2) || '旅'}</span>
+        <span className="font-display text-sm font-semibold">{cityShort(trip.cities?.[0] ?? '').slice(0, 2) || '旅'}</span>
       )}
     </div>
   )
@@ -40,24 +39,24 @@ function InviteRow({ inv }: { inv: TripInvite }) {
   })
   const from = inv.from.nickname || inv.from.username
   return (
-    <li className="flex items-center gap-4 py-5 sm:gap-6">
+    <li className="flex items-center gap-4 py-4">
       <MiniCover trip={inv.trip} />
       <div className="min-w-0 flex-1">
-        <Link to={`/trips/${inv.trip.id}`} className="font-display line-clamp-1 text-[length:var(--text-card)] text-ink-900 transition-colors hover:text-ink-600">
+        <Link to={`/trips/${inv.trip.id}`} className="font-display line-clamp-1 text-[length:var(--text-card)] text-ink-900 transition-colors hover:text-brand-600">
           {inv.trip.title}
         </Link>
-        <div className="caption mt-1.5 flex items-center gap-2">
+        <div className="caption mt-1 flex items-center gap-2 text-xs">
           <Avatar user={inv.from} size={18} />
           <span className="truncate">
-            <span className="text-ink-900">{from}</span> 邀请你一起编辑 · {fromNow(inv.created_at)}
+            <span className="font-medium text-ink-800">{from}</span> 邀请你共同编辑 · {fromNow(inv.created_at)}
           </span>
         </div>
       </div>
-      <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
-        <Button loading={m.isPending && m.variables} disabled={m.isPending} onClick={() => m.mutate(true)}>
+      <div className="flex shrink-0 gap-2">
+        <Button size="sm" loading={m.isPending && m.variables} disabled={m.isPending} onClick={() => m.mutate(true)}>
           接受
         </Button>
-        <Button variant="ghost" loading={m.isPending && !m.variables} disabled={m.isPending} onClick={() => m.mutate(false)}>
+        <Button size="sm" variant="ghost" loading={m.isPending && !m.variables} disabled={m.isPending} onClick={() => m.mutate(false)}>
           拒绝
         </Button>
       </div>
@@ -80,27 +79,26 @@ export default function MyTripsPage() {
   const total = q.data?.pages[0]?.total
   const filtered = phase !== '' || visibility !== ''
   const tripInvites = invites.data?.trip_invites ?? []
-  // 空间邀请（旧版服务端只有情侣邀请 partner_invites）
   const spaceInvites = invites.data?.space_invites
   const partnerInvites = spaceInvites ? [] : (invites.data?.partner_invites ?? [])
 
   return (
-    <div className="mx-auto max-w-[90rem] px-4 pt-12 pb-24 [font-variant-numeric:lining-nums] md:px-8 md:pt-20 md:pb-32">
+    <div className="mx-auto max-w-7xl px-4 pt-8 pb-20 sm:px-6 md:pt-12 lg:px-8 [font-variant-numeric:lining-nums]">
       <PageHead
-        eyebrow="My Journeys · 我的旅程"
+        eyebrow="个人行程库"
         meta={total != null && !filtered ? `${total} 段` : undefined}
         title="我的旅程"
         dek={
           total != null && !filtered ? (
             <>
-              共 <span className="font-num text-ink-900">{total}</span> 段旅程，包括你创建和参与的
+              共记录 <span className="font-num font-semibold text-ink-900">{total}</span> 段旅程，涵盖你独立创建与多人协作的行程。
             </>
           ) : (
-            '你创建和参与的旅程'
+            '管理你创建和参与协作的全部旅程。'
           )
         }
         actions={
-          <Button size="lg" icon={<Plus className="size-4" strokeWidth={1.5} />} onClick={() => nav('/trips/new')}>
+          <Button size="md" icon={<Plus className="size-4" strokeWidth={2} />} onClick={() => nav('/trips/new')}>
             新建旅程
           </Button>
         }
@@ -109,34 +107,38 @@ export default function MyTripsPage() {
       {spaceInvites && spaceInvites.length > 0 && (
         <Link
           to="/spaces"
-          className="group mt-10 flex min-h-12 items-center gap-3 border-y border-ink-200 py-3 text-sm text-ink-700 md:mt-14"
+          className="th-card group mt-6 flex items-center gap-3 px-4 py-3.5 text-sm text-ink-700 transition hover:shadow-float"
         >
-          <Heart className="size-4 shrink-0 text-pink-500" strokeWidth={1.5} />
+          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-pink-50 text-pink-600">
+            <Heart className="size-4" strokeWidth={1.8} />
+          </span>
           <span className="min-w-0 flex-1 truncate">
-            <span className="text-ink-900">{spaceInvites[0].inviter.nickname || spaceInvites[0].inviter.username}</span> 邀请你加入「
+            <span className="font-semibold text-ink-900">{spaceInvites[0].inviter.nickname || spaceInvites[0].inviter.username}</span> 邀请你加入「
             {spaceInvites[0].space.name}」{spaceInvites.length > 1 && ` 等 ${spaceInvites.length} 个空间邀请`}
           </span>
-          <span className="shrink-0 text-ink-500 transition-colors group-hover:text-ink-900">去看看 →</span>
+          <ChevronRight className="size-4 shrink-0 text-ink-400 transition-transform group-hover:translate-x-0.5" />
         </Link>
       )}
 
       {partnerInvites.length > 0 && (
         <Link
           to="/together"
-          className="group mt-10 flex min-h-12 items-center gap-3 border-y border-ink-200 py-3 text-sm text-ink-700 md:mt-14"
+          className="th-card group mt-6 flex items-center gap-3 px-4 py-3.5 text-sm text-ink-700 transition hover:shadow-float"
         >
-          <Heart className="size-4 shrink-0 text-pink-500" strokeWidth={1.5} />
-          <span className="min-w-0 flex-1 truncate">
-            <span className="text-ink-900">{partnerInvites[0].from.nickname || partnerInvites[0].from.username}</span> 邀请你绑定情侣空间
+          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-pink-50 text-pink-600">
+            <Heart className="size-4" strokeWidth={1.8} />
           </span>
-          <span className="shrink-0 text-ink-500 transition-colors group-hover:text-ink-900">去看看 →</span>
+          <span className="min-w-0 flex-1 truncate">
+            <span className="font-semibold text-ink-900">{partnerInvites[0].from.nickname || partnerInvites[0].from.username}</span> 邀请你绑定情侣空间
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-ink-400 transition-transform group-hover:translate-x-0.5" />
         </Link>
       )}
 
       {tripInvites.length > 0 && (
-        <section className="mt-10 md:mt-14" aria-labelledby="invites-title">
-          <LabelRow id="invites-title" label="Invitations · 待处理的邀请" count={tripInvites.length} />
-          <ul className="max-w-4xl divide-y divide-ink-200 border-b border-ink-200">
+        <section className="mt-8" aria-labelledby="invites-title">
+          <LabelRow id="invites-title" label="待处理的协作邀请" count={tripInvites.length} className="mb-2.5 px-1" />
+          <ul className="th-card max-w-4xl divide-y divide-line/70 px-4 sm:px-5">
             {tripInvites.map((inv) => (
               <InviteRow key={inv.trip.id} inv={inv} />
             ))}
@@ -144,7 +146,7 @@ export default function MyTripsPage() {
         </section>
       )}
 
-      <div className="mt-12 flex flex-col gap-1 border-t border-ink-200 pt-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-10 md:mt-16">
+      <div className="mt-8 flex flex-wrap items-center gap-4 border-b border-line/70 pb-5">
         <FilterLinks<Phase | ''>
           label="阶段"
           value={phase}
@@ -162,18 +164,18 @@ export default function MyTripsPage() {
         />
       </div>
 
-      <div className="mt-8 md:mt-10">
+      <div className="mt-7">
         {q.isLoading ? (
           <TripGridSkeleton />
         ) : q.isLoadingError ? (
           <LoadError error={q.error} onRetry={() => q.refetch()} />
         ) : trips.length === 0 ? (
           filtered ? (
-            <EmptyNote title="没有符合条件的旅程。" desc="换个筛选条件试试。" />
+            <EmptyNote title="没有符合条件的旅程" desc="尝试切换其他筛选条件。" />
           ) : (
             <EmptyNote
-              title="还没有旅程。"
-              desc="规划一条路线，或者记录一次说走就走的旅行。"
+              title="还没有创建旅程"
+              desc="规划一条期待已久的路线，或记录一次说走就走的出发。"
               action={<TextLink to="/trips/new">创建第一段旅程</TextLink>}
             />
           )

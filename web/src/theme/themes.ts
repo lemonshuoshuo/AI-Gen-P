@@ -1,31 +1,43 @@
 /**
  * 主题登记表：名称、文案、默认模式。颜色、字体、形状都在 styles/themes.css（按 data-theme / data-mode 生效），
  * 这里只放 JS 需要的少量数据：<meta name="theme-color">（= 页面底色，需与 index.html 里的首屏脚本一致）。
+ *
+ * 新增「液态玻璃 Liquid Glass」（Apple 风格）为站点默认主题，原有全部 5 套主题完整保留。
  */
-export type ThemeId = 'journal' | 'camp' | 'coast' | 'dusk' | 'voyage'
+export type ThemeId = 'glass' | 'journal' | 'camp' | 'coast' | 'dusk' | 'voyage'
 export type Mode = 'light' | 'dark'
 export type ModePref = Mode | 'system'
 
 export interface ThemeMeta {
   id: ThemeId
-  /** 中文名：手帐 */
+  /** 中文名：液态玻璃 / 手帐 … */
   name: string
-  /** 西文名：Journal */
+  /** 西文名：Liquid Glass / Journal … */
   nameEn: string
   /** 主题选择器文案 */
   mood: string
   moodEn: string
   /** 这个主题「设计时」的模式（暮色、夜航是深色）；用户可以随时切换 */
   defaultMode: Mode
-  /** 每个模式的名字：纸页 / 灯下 … */
+  /** 每个模式的名字：晶透 / 星夜 … */
   modeNames: Record<Mode, string>
   /** 页面底色（paper），用于 <meta name="theme-color"> */
   themeColor: Record<Mode, string>
 }
 
-export const DEFAULT_THEME: ThemeId = 'journal'
+export const DEFAULT_THEME: ThemeId = 'glass'
 
 export const THEMES: Record<ThemeId, ThemeMeta> = {
+  glass: {
+    id: 'glass',
+    name: '液态玻璃',
+    nameEn: 'Liquid Glass',
+    mood: '银白柔雾、光学折射高光边缘与通透毛玻璃，简约大气的 Apple 原生质感。',
+    moodEn: 'Optical rim refraction, frosted translucency and crisp SF typography — pure Apple clarity.',
+    defaultMode: 'light',
+    modeNames: { light: '晶透', dark: '星夜' },
+    themeColor: { light: '#f4f6fb', dark: '#090b10' },
+  },
   journal: {
     id: 'journal',
     name: '手帐',

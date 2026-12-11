@@ -1,18 +1,30 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { ArrowRight, ArrowUpRight, MapPin } from 'lucide-react'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  CheckCircle2,
+  Compass,
+  Globe2,
+  Heart,
+  MapPin,
+  Route,
+  ShieldAlert,
+  Sparkles,
+} from 'lucide-react'
 import { api, type Phase, type TripCard as Trip } from '@/api'
-import { EmptyNote, FilterLinks, LabelRow, MoreButton, Reveal, SectionHead, TextLink, cityShort, pad2 } from '@/components/editorial'
-import { RouteSketch } from '@/components/editorial/RouteSketch'
+import { EmptyNote, FilterLinks, MoreButton, Reveal, SectionHead, TextLink, cityShort } from '@/components/editorial'
+import { GlassBadge, GlassCard, GlassPillButton } from '@/components/liquid-glass'
 import { PlaceRow } from '@/components/place/PlaceCard'
 import { TripCover, TripGrid, TripGridSkeleton, kmShort } from '@/components/trip/TripCard'
-import { LoadError, buttonClass } from '@/components/ui'
+import { Avatar, LoadError, buttonClass } from '@/components/ui'
 import { useSite } from '@/hooks/useSite'
 import { cn } from '@/lib/cn'
 import { dateRange, dayjs } from '@/lib/format'
 import { flattenPages } from '@/lib/pages'
 import { useAuth } from '@/stores/auth'
+import { useTheme } from '@/theme'
 
 type Tab = 'featured' | 'latest' | 'hot' | 'following'
 
@@ -30,37 +42,44 @@ const tabOptions: { value: Tab; label: string }[] = [
   { value: 'following', label: '关注' },
 ]
 
-const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
-
-/** 期号：一年中的第几周（ISO 周） */
-function issueNo(d = dayjs()) {
-  const date = new Date(Date.UTC(d.year(), d.month(), d.date()))
-  const day = date.getUTCDay() || 7
-  date.setUTCDate(date.getUTCDate() + 4 - day)
-  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1))
-  return Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7)
-}
-
-const sections = [
-  { t: '计划 vs 实际', d: '路线逐站对照，看看哪里临时改了主意', to: '/trips/new' },
-  { t: '打卡地避雷', d: '多人踩雷的地方，出发前就知道', to: '/places?sort=avoid' },
-  { t: '3D 足迹', d: '点亮走过的城市，重温每一段路', to: '/footprints' },
-  { t: '我们', d: '情侣、闺蜜、家人……每个空间一张共同的足迹地图', to: '/together' },
+const featureCards = [
+  {
+    icon: Route,
+    tone: 'bg-brand-50 text-brand-600',
+    t: '计划 vs 实际对照',
+    d: '出发前规划路线，旅途中按站打卡，归来自动生成计划与实际的逐站对比。',
+    to: '/trips/new',
+  },
+  {
+    icon: ShieldAlert,
+    tone: 'bg-red-50 text-red-600',
+    t: '真实打卡避雷榜',
+    d: '聚合公开旅程的真实评价，推荐、一般与踩雷一目了然，出发前先避坑。',
+    to: '/places?sort=avoid',
+  },
+  {
+    icon: Globe2,
+    tone: 'bg-sky-50 text-sky-600',
+    t: '3D 足迹地图点亮',
+    d: '把走过的每一座城市与省份点亮成 3D 光柱，沉浸回放整段旅途轨迹。',
+    to: '/footprints',
+  },
+  {
+    icon: Heart,
+    tone: 'bg-pink-50 text-pink-600',
+    t: '我们的共享空间',
+    d: '与伴侣、挚友或家人建立专属空间，共同编辑行程、汇集彼此的足迹。',
+    to: '/together',
+  },
 ]
 
 type CoverData = {
-  /** 首屏整幅大图：精选 / 热门里第一篇有封面照片的旅程 */
   hero: Trip | null
   heroFeatured: boolean
-  /** 本期封面：精选（没有时取最热）里第一篇、且不是首屏那一篇 */
   story: Trip | null
   storyFeatured: boolean
 }
 
-/**
- * 首屏与本期封面各取一篇，互不重复：首屏已经是照片封面时，「本期封面」换成下一篇，
- * 一打开页面不会连续看到同一段旅程三次
- */
 function useCover() {
   return useQuery({
     queryKey: ['trips', 'cover-story'],
@@ -80,7 +99,6 @@ function useCover() {
   })
 }
 
-/** 行程的一行事实：作者 · 天数 · 里程 · 城市 */
 function tripFacts(t: Trip) {
   return [
     t.author.nickname || t.author.username,
@@ -93,230 +111,265 @@ function tripFacts(t: Trip) {
 }
 
 /**
- * 照片首屏从页面最顶端开始：顶栏（半透明毛玻璃、吸顶）直接压在照片上。
- * 只在顶栏紧挨着主内容时这样做；上方有公告 / 旅行中提示条时照片从提示条下方开始，不遮住它们
- */
-function useUnderHeader(enabled: boolean) {
-  const ref = useRef<HTMLElement>(null)
-  const [pull, setPull] = useState(0)
-  useLayoutEffect(() => {
-    const sec = ref.current
-    const main = sec?.closest('main')
-    const shell = main?.parentElement
-    if (!enabled || !sec || !main || !shell) {
-      setPull(0)
-      return
-    }
-    const measure = () => {
-      const prev = main.previousElementSibling
-      const first = main.firstElementChild === sec || main.firstElementChild?.firstElementChild === sec
-      setPull(first && prev instanceof HTMLElement && prev.tagName === 'HEADER' ? prev.offsetHeight : 0)
-    }
-    measure()
-    const mo = new MutationObserver(measure)
-    mo.observe(shell, { childList: true })
-    return () => mo.disconnect()
-  }, [enabled])
-  return [ref, pull] as const
-}
-
-/**
- * 首屏：有封面照片时整幅出血（100vw × 88vh，顶栏压在照片上），超大宋体标题压在照片上，左下角是照片说明；
- * 没有照片时是纯排版：近黑底上的超大标题 + 象牙白细线路线图
+ * 首屏 Hero Showcase：
+ * - 有封面照片时：圆角电影感视觉画幅 + 真实 WebGL2 液态玻璃按钮（GlassPillButton）与悬浮液态玻璃卡片（GlassCard）
+ * - 无封面照片时：清爽平衡的 Apple Bento 双栏首屏（左栏价值主张与操作，右栏路线打卡预览卡）
  */
 function Opening({ cover, pending }: { cover: CoverData | undefined; pending: boolean }) {
   const user = useAuth((s) => s.user)
   const { data: site } = useSite()
-  const now = dayjs()
+  const isGlass = useTheme().theme === 'glass'
   const hero = cover?.hero ?? null
   const photo = !!hero
   const [loaded, setLoaded] = useState(false)
-  const [ref, pull] = useUnderHeader(photo)
 
-  const ctas = (
-    <div className="flex flex-wrap gap-2.5">
-      <Link to={user ? '/trips/new' : '/register'} className={buttonClass({ size: 'lg', className: photo ? 'bg-white text-black hover:bg-white/85' : undefined })}>
-        开始规划旅程
-        <ArrowRight className="size-4" strokeWidth={1.5} />
-      </Link>
-      {site?.ai_enabled ? (
-        <Link
-          to={user ? '/trips/new?ai=1' : '/register'}
-          className={buttonClass({ variant: 'outline', size: 'lg', className: photo ? 'border-white/40 text-white hover:border-white' : undefined })}
-        >
-          让 AI 先拟一版
-        </Link>
-      ) : (
-        <Link
-          to="/places"
-          className={buttonClass({ variant: 'outline', size: 'lg', className: photo ? 'border-white/40 text-white hover:border-white' : undefined })}
-        >
-          看看打卡地
-        </Link>
-      )}
-    </div>
-  )
+  const primaryHref = user ? '/trips/new' : '/register'
+  const secondaryHref = site?.ai_enabled ? (user ? '/trips/new?ai=1' : '/register') : '/places'
+  const secondaryLabel = site?.ai_enabled ? 'AI 智能规划' : '探索打卡地'
 
-  // 手机底部导航里没有「打卡地」：首屏按钮下方放一个清楚的入口（宽屏顶栏里有）
-  const placesEntry = (
-    <nav aria-label="打卡地" className={cn('mt-5 flex flex-wrap items-center gap-x-1 gap-y-2 md:hidden', photo ? 'text-white/80' : 'text-ink-600')}>
-      <Link
-        to="/places"
-        className={cn(
-          'mr-1 inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[13.5px] font-medium',
-          photo ? 'border-white/45 text-white' : 'border-ink-300 text-ink-900',
-        )}
-      >
-        <MapPin className="size-3.5" strokeWidth={1.75} />
-        打卡地
-      </Link>
+  const quickPlaces = (
+    <nav aria-label="快捷入口" className="mt-5 flex flex-wrap items-center gap-2 md:hidden">
       {(
         [
-          ['hot', '热门'],
-          ['rating', '高分'],
-          ['avoid', '避雷榜'],
+          ['/places', '打卡地'],
+          ['/places?sort=rating', '高分榜'],
+          ['/places?sort=avoid', '避雷榜'],
         ] as const
-      ).map(([sort, label]) => (
-        <Link key={sort} to={`/places?sort=${sort}`} className="inline-flex h-9 items-center px-2.5 text-[13px] underline decoration-current/30 underline-offset-4">
+      ).map(([to, label]) => (
+        <Link
+          key={to}
+          to={to}
+          className={cn(
+            'inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-medium transition-colors',
+            photo
+              ? 'bg-white/15 text-white/90 ring-1 ring-white/25 backdrop-blur-md hover:bg-white/25'
+              : 'border border-line bg-surface/70 text-ink-700 hover:text-ink-900',
+          )}
+        >
+          {to === '/places' && <MapPin className="size-3" strokeWidth={1.8} />}
           {label}
         </Link>
       ))}
     </nav>
   )
 
-  const headline = (
-    <h1
-      className={cn(
-        "text-display-xl animate-slide-up font-normal [font-feature-settings:'halt']",
-        photo ? 'text-white [text-shadow:0_1px_40px_rgb(0_0_0/0.25)]' : 'text-ink-900',
-      )}
-    >
-      <span className="inline-block">规划路线，</span>
-      <span className="inline-block">按图出发；</span>
-      <br />
-      <span className="inline-block">把走过的地方，</span>
-      <span className="inline-block">都点亮。</span>
-    </h1>
-  )
-
-  return (
-    // 手机上底部导航是固定的：首屏高度减去顶栏和底部导航，按钮不被挡住
-    <section
-      ref={ref}
-      className={cn(
-        'relative isolate flex flex-col overflow-hidden',
-        photo
-          ? 'mt-[calc(var(--pull)*-1)] min-h-[calc(100svh-9rem+var(--pull))] pt-(--pull) md:min-h-[calc(88svh+var(--pull))]'
-          : 'md:min-h-[calc(88svh-3.75rem)]',
-      )}
-      style={{ '--pull': `${pull}px` } as CSSProperties}
-    >
-      {hero && (
-        <>
+  if (photo && hero) {
+    return (
+      <section className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 md:pt-7 lg:px-8">
+        <div className="relative isolate flex min-h-[27rem] flex-col justify-between overflow-hidden rounded-3xl bg-ink-900 p-6 shadow-float sm:p-9 md:min-h-[32rem] lg:p-12">
           <img
             src={hero.cover_url}
             alt=""
             onLoad={() => setLoaded(true)}
             className={cn(
-              'absolute inset-0 -z-10 size-full scale-[1.04] object-cover transition-[opacity,scale] duration-[1600ms] ease-out-expo',
+              'absolute inset-0 -z-10 size-full scale-[1.03] object-cover transition-[opacity,scale] duration-1000 ease-out',
               loaded ? 'scale-100 opacity-100' : 'opacity-0',
             )}
           />
-          {/* 极淡的遮罩：顶部一小段压暗给顶栏，底部渐暗给照片说明；中间保留照片本来的明暗 */}
-          <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-56 bg-linear-to-b from-black/45 to-transparent" />
-          <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-t from-black/70 via-black/20 to-black/5" />
-          {/* 标题背后一团很淡的暗影（不是整层压暗）：浅色天空上白字也有足够对比 */}
+          <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-t from-black/75 via-black/30 to-black/15" />
           <div
             aria-hidden
             className="absolute inset-0 -z-10"
-            style={{ background: 'radial-gradient(ellipse 85% 50% at 38% 46%, rgb(0 0 0 / 0.34), rgb(0 0 0 / 0.12) 60%, transparent 85%)' }}
+            style={{ background: 'radial-gradient(ellipse 75% 65% at 25% 45%, rgb(0 0 0 / 0.42), transparent 75%)' }}
           />
-        </>
-      )}
 
-      <div className="mx-auto flex w-full max-w-[90rem] flex-1 flex-col px-4 md:px-8">
-        {/* 顶部小字：期号 · 日期（照片上是白色） */}
-        <div className={cn('flex items-center justify-between gap-4 pt-5 text-[12px] tracking-[0.14em] uppercase md:pt-6', photo ? 'text-white/75' : 'text-ink-400')}>
-          <span>
-            <span className={photo ? 'text-white' : 'text-ink-800'}>
-              Issue <span className="font-num text-[13px]">{pad2(issueNo(now))}</span>
-            </span>{' '}
-            · 旅行志
-          </span>
-          <span className="hidden md:inline">{site?.name || 'TripHub'} · Travel Journal</span>
-          <span>
-            <span className="font-num text-[13px]">{now.format('YYYY.MM.DD')}</span> · {weekdays[now.day()]}
-          </span>
-        </div>
+          <div className="flex items-center justify-between gap-4">
+            {isGlass ? (
+              <GlassBadge tone="dark" icon={<Sparkles className="size-3.5" />}>
+                {site?.name || 'TripHub'} · 旅行路线与真实足迹
+              </GlassBadge>
+            ) : (
+              <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-black/45 px-3 text-xs font-medium text-white/90 ring-1 ring-white/20 backdrop-blur-md">
+                <Sparkles className="size-3.5" />
+                {site?.name || 'TripHub'} · 旅行路线与真实足迹
+              </span>
+            )}
+          </div>
 
-        {photo ? (
-          <>
-            <div className="flex flex-1 flex-col justify-center py-16">
-              {headline}
-              <p className="font-display mt-5 text-[1.25rem] text-white/80 italic md:mt-6 md:text-[1.5rem]">Plan the route. Light up the map.</p>
+          <div className="mt-12 grid gap-8 lg:grid-cols-12 lg:items-end">
+            <div className="lg:col-span-7">
+              <h1 className="text-display-xl animate-slide-up max-w-xl tracking-tight text-balance text-white [text-shadow:0_2px_28px_rgb(0_0_0/0.28)]">
+                规划每一次出发，
+                <br />
+                点亮走过的山海。
+              </h1>
+              <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-white/80 sm:text-base">
+                记录每一站的真实体验与避雷建议，一键引用心仪路线，让旅途轨迹汇聚成专属于你的 3D 足迹地图。
+              </p>
+              {/* 同行按钮等高 48px（size="lg"），间距 12px（gap-3 >= 8px 透镜安全间距） */}
+              <div className="mt-7 flex flex-wrap items-center gap-3">
+                {isGlass ? (
+                  <>
+                    <GlassPillButton asChild size="lg" icon={<ArrowRight className="size-4" />} iconPosition="end" className="text-white">
+                      <Link to={primaryHref}>开始规划旅程</Link>
+                    </GlassPillButton>
+                    <GlassPillButton
+                      asChild
+                      size="lg"
+                      material="tinted"
+                      tint={0.35}
+                      icon={site?.ai_enabled ? <Sparkles className="size-4" /> : <Compass className="size-4" />}
+                      className="text-white"
+                    >
+                      <Link to={secondaryHref}>{secondaryLabel}</Link>
+                    </GlassPillButton>
+                  </>
+                ) : (
+                  <>
+                    <Link to={primaryHref} className={buttonClass({ size: 'lg', className: 'bg-white text-black hover:bg-white/90' })}>
+                      开始规划旅程
+                      <ArrowRight className="size-4" strokeWidth={1.75} />
+                    </Link>
+                    <Link
+                      to={secondaryHref}
+                      className={buttonClass({ variant: 'outline', size: 'lg', className: 'border-white/45 text-white hover:border-white hover:bg-white/10' })}
+                    >
+                      {secondaryLabel}
+                    </Link>
+                  </>
+                )}
+              </div>
+              {quickPlaces}
             </div>
-            <div className="grid gap-8 pb-8 md:grid-cols-12 md:items-end md:pb-10">
-              {/* 照片说明：两行式（亮 + 灰），整行链接到这段旅程 */}
-              <Link to={`/trips/${hero.id}`} className="group block md:col-span-6">
-                <p className="text-[13px] text-white">
-                  <span className="tracking-[0.12em] uppercase">{cover?.heroFeatured ? 'Featured' : 'Most Read'}</span>
-                  <span className="mx-2 text-white/50">·</span>
-                  <span className="underline decoration-white/0 underline-offset-4 transition-colors group-hover:decoration-white/70">{hero.title}</span>
-                </p>
-                <p className="mt-0.5 text-[13px] text-white/65">{tripFacts(hero)}</p>
+
+            <div className="lg:col-span-5 lg:justify-self-end">
+              <Link to={`/trips/${hero.id}`} className="group block w-full max-w-md">
+                {isGlass ? (
+                  <GlassCard tone="dark" className="p-4 transition-transform duration-300 group-hover:-translate-y-0.5 sm:p-5">
+                    <div className="flex items-center justify-between gap-2 text-xs text-white/75">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-white">
+                        <span className="size-1.5 rounded-full bg-emerald-400" />
+                        {cover?.heroFeatured ? '精选封面旅程' : '热门旅程'}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-white/75 transition-transform group-hover:translate-x-0.5">
+                        查看详情 <ArrowUpRight className="size-3.5" />
+                      </span>
+                    </div>
+                    <p className="mt-2 line-clamp-1 text-base font-semibold text-white">{hero.title}</p>
+                    <p className="mt-1 truncate text-xs text-white/70">{tripFacts(hero)}</p>
+                  </GlassCard>
+                ) : (
+                  <div className="rounded-2xl border border-white/20 bg-black/45 p-4 text-white backdrop-blur-md transition hover:bg-black/55 sm:p-5">
+                    <div className="flex items-center justify-between text-xs text-white/70">
+                      <span>{cover?.heroFeatured ? '精选封面旅程' : '热门旅程'}</span>
+                      <ArrowUpRight className="size-4" />
+                    </div>
+                    <p className="font-display mt-1.5 line-clamp-1 text-base text-white">{hero.title}</p>
+                    <p className="mt-1 truncate text-xs text-white/70">{tripFacts(hero)}</p>
+                  </div>
+                )}
               </Link>
-              <div className="md:col-span-6 md:justify-self-end">
-                {ctas}
-                {placesEntry}
-              </div>
-            </div>
-          </>
-        ) : (
-          <div className="flex flex-1 flex-col justify-center gap-12 pt-14 pb-12 md:gap-10 md:pt-12 md:pb-10">
-            {headline}
-            <div className={cn('grid items-end gap-12 transition-opacity duration-700 md:grid-cols-12 md:gap-8', pending ? 'opacity-0' : 'animate-fade-in')}>
-              <div className="md:col-span-5 lg:col-span-4">
-                <p className="font-display text-[1.25rem] text-ink-700 italic md:text-[1.4rem]">Plan the route. Light up the map.</p>
-                <p className="mt-4 max-w-sm text-[14.5px] leading-[1.85] text-ink-500">
-                  每个打卡点都有真实的体验记录，推荐与避雷一目了然；看中别人的路线，一键引用，旅途中再为你推荐下一站。
-                </p>
-                <div className="mt-8">
-                  {ctas}
-                  {placesEntry}
-                </div>
-              </div>
-              {/* 线描与图注同宽、左缘对齐 */}
-              <figure className="w-full max-w-[22rem] md:col-span-6 md:col-start-7 md:justify-self-end lg:col-span-5 lg:col-start-8">
-                <RouteSketch />
-                <figcaption className="mt-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-t border-ink-200 pt-3">
-                  <span>
-                    <span className="block text-[13px] text-ink-900">Fig. 1 江南五日</span>
-                    <span className="caption block">上海至黄山，走到第三天</span>
-                  </span>
-                  <span className="caption flex items-center gap-4">
-                    <span className="inline-flex items-center gap-2">
-                      <span className="h-px w-5 bg-ink-900" />
-                      已走过
-                    </span>
-                    <span className="inline-flex items-center gap-2">
-                      <span className="w-5 border-t border-dashed border-ink-500" />
-                      计划中
-                    </span>
-                  </span>
-                </figcaption>
-              </figure>
             </div>
           </div>
+        </div>
+      </section>
+    )
+  }
+
+  return (
+    <section className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 md:pt-8 lg:px-8">
+      <div
+        className={cn(
+          'grid gap-6 lg:grid-cols-12 lg:items-stretch',
+          pending && 'opacity-90',
         )}
+      >
+        <div
+          className="th-card relative flex flex-col justify-between overflow-hidden p-7 sm:p-10 lg:col-span-7 lg:p-12"
+          style={{
+            backgroundImage:
+              'radial-gradient(85% 75% at 10% 0%, color-mix(in oklab, var(--color-brand-400) 14%, transparent), transparent 68%), radial-gradient(75% 70% at 95% 100%, color-mix(in oklab, var(--color-sky-400) 12%, transparent), transparent 70%)',
+          }}
+        >
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-600 ring-1 ring-brand-500/15">
+              <Sparkles className="size-3.5" strokeWidth={2} />
+              {site?.name || 'TripHub'} · 智能旅行手记
+            </span>
+            <h1 className="text-display-xl animate-slide-up mt-5 tracking-tight text-balance text-ink-900">
+              规划每一次出发，
+              <br />
+              点亮走过的山海。
+            </h1>
+            <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-ink-500">
+              每个打卡点都沉淀真实体验，推荐与避雷一目了然；看中别人的好路线一键引用，归来自动点亮你的 3D 城市足迹。
+            </p>
+          </div>
+
+          <div className="mt-8">
+            <div className="flex flex-wrap items-center gap-3">
+              <Link to={primaryHref} className={buttonClass({ size: 'lg' })}>
+                开始规划旅程
+                <ArrowRight className="size-4" strokeWidth={1.8} />
+              </Link>
+              {isGlass ? (
+                <GlassPillButton
+                  asChild
+                  size="lg"
+                  icon={site?.ai_enabled ? <Sparkles className="size-4" /> : <Compass className="size-4" />}
+                >
+                  <Link to={secondaryHref}>{secondaryLabel}</Link>
+                </GlassPillButton>
+              ) : (
+                <Link to={secondaryHref} className={buttonClass({ variant: 'outline', size: 'lg' })}>
+                  {secondaryLabel}
+                </Link>
+              )}
+            </div>
+            {quickPlaces}
+          </div>
+        </div>
+
+        {/* 右栏：路线对照与实时足迹示意 Bento 卡 */}
+        <div className="th-card flex flex-col justify-between p-6 sm:p-8 lg:col-span-5">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="eyebrow !text-brand-600">行程实时对照</span>
+              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">江南五日 · 示例</span>
+            </div>
+            <p className="font-display mt-2 text-lg text-ink-900">从路线规划到真实打卡</p>
+
+            <ol className="mt-5 space-y-3">
+              {[
+                { city: '上海 · 武康路街区', meta: 'Day 01 · 已打卡 · 推荐', done: true },
+                { city: '杭州 · 西湖茅家埠', meta: 'Day 02 · 已打卡 · 清幽少人', done: true },
+                { city: '黄山 · 宏村古镇', meta: 'Day 03 · 计划前往 · 下一站推荐', done: false },
+              ].map((s, idx) => (
+                <li
+                  key={s.city}
+                  className="flex items-center gap-3.5 rounded-2xl border border-line/70 bg-surface/65 px-4 py-3"
+                >
+                  <span
+                    className={cn(
+                      'font-num flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+                      s.done ? 'bg-brand-fill text-on-brand' : 'border border-dashed border-ink-400 text-ink-500',
+                    )}
+                  >
+                    0{idx + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-ink-900">{s.city}</p>
+                    <p className="truncate text-xs text-ink-500">{s.meta}</p>
+                  </div>
+                  {s.done && <CheckCircle2 className="size-4 shrink-0 text-emerald-500" strokeWidth={2} />}
+                </li>
+              ))}
+            </ol>
+          </div>
+
+          <div className="mt-6 flex items-center justify-between border-t border-line/70 pt-4 text-xs text-ink-500">
+            <span>支持一键引用路线，自动过滤踩雷点</span>
+            <Link to="/footprints" className="inline-flex items-center gap-1 font-medium text-brand-600 hover:text-brand-700">
+              查看 3D 足迹 <ArrowRight className="size-3.5" />
+            </Link>
+          </div>
+        </div>
       </div>
     </section>
   )
 }
 
-/**
- * 本期封面：左边是封面（有照片用照片，没有时是排版封面——题字地名有字号上限），
- * 右边是标题、导语与大数字（font-num text-num）
- */
+/** 精选旅程横向 Bento 大卡 */
 function CoverStory({ trip: t, featured }: { trip: Trip; featured: boolean }) {
   const cities = (t.cities ?? []).map(cityShort)
   const summary =
@@ -330,85 +383,98 @@ function CoverStory({ trip: t, featured }: { trip: Trip; featured: boolean }) {
       .filter(Boolean)
       .join('')
   const stats = [
-    { v: t.days || '—', u: '天', l: 'Days' },
-    { v: t.distance_km > 0 ? kmShort(t.distance_km) : '—', u: 'km', l: 'Distance' },
-    { v: t.waypoint_count, u: '处', l: 'Stops' },
+    { v: t.days || '—', u: '天', l: '行程天数' },
+    { v: t.distance_km > 0 ? kmShort(t.distance_km) : '—', u: 'km', l: '总里程' },
+    { v: t.waypoint_count, u: '处', l: '打卡站点' },
   ]
   return (
-    <Reveal as="section" className="mx-auto max-w-[90rem] px-4 pt-24 md:px-8 md:pt-36" aria-labelledby="cover-title">
-      <LabelRow
-        label={featured ? 'Cover Story · 本期封面' : 'Most Read · 本周热读'}
-        count={`No. ${String(t.id).padStart(3, '0')}`}
-        extra={
-          <Link to={`/trips/${t.id}`} className="inline-flex h-10 items-center gap-1.5 text-[13px] text-ink-500 transition-colors hover:text-ink-900 md:h-8">
-            阅读全文
-            <ArrowRight className="size-3.5" strokeWidth={1.5} />
-          </Link>
-        }
-      />
-      <Link to={`/trips/${t.id}`} className="group grid gap-x-8 gap-y-8 pt-8 md:pt-10 lg:grid-cols-12">
+    <Reveal as="section" className="mx-auto max-w-7xl px-4 pt-12 sm:px-6 md:pt-16 lg:px-8" aria-labelledby="cover-title">
+      <Link
+        to={`/trips/${t.id}`}
+        className="th-card group grid gap-6 overflow-hidden p-4 transition-all duration-300 hover:shadow-float sm:p-6 lg:grid-cols-12 lg:items-center lg:gap-8"
+      >
         <div className="min-w-0 lg:col-span-7">
-          <div className="@container relative aspect-[3/2] overflow-hidden rounded-image bg-surface">
-            <div className="size-full transition-transform duration-700 ease-out group-hover:scale-[1.02]">
+          <div className="@container relative aspect-[16/10] overflow-hidden rounded-image bg-surface-2">
+            <div className="size-full transition-transform duration-700 ease-out group-hover:scale-[1.03]">
               <TripCover trip={t} full landscape />
             </div>
+            <span className="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1 text-xs font-medium text-white backdrop-blur-md">
+              <Sparkles className="size-3 text-amber-300" />
+              {featured ? '编辑精选' : '本周热读'}
+            </span>
           </div>
-          {cities.length > 1 && (
-            <p className="mt-4 flex items-center gap-4 text-[13px] tracking-[0.2em] text-ink-500">
-              <span className="h-px w-12 bg-ink-400" />
-              {cities.slice(0, 5).join(' · ')}
-              {cities.length > 5 && ' 等'}
-            </p>
-          )}
         </div>
-        <div className="flex min-w-0 flex-col lg:col-span-5 lg:pt-2">
-          <h2
-            id="cover-title"
-            className="text-display-md font-normal text-balance [font-feature-settings:'halt'] [font-variant-numeric:lining-nums] transition-colors duration-300 group-hover:text-ink-700"
-          >
-            {t.title}
-          </h2>
-          <p className="mt-6 line-clamp-4 max-w-md text-[15px] leading-[1.9] text-pretty text-ink-600">{summary}</p>
-          <p className="mt-6">
-            <span className="block text-[13px] text-ink-900">{t.author.nickname || t.author.username}</span>
-            <span className="caption font-num block">{t.start_date ? dateRange(t.start_date, t.end_date) : dayjs(t.created_at).format('YYYY.MM.DD')}</span>
-          </p>
-          <dl className="mt-8 grid grid-cols-3 border-t border-ink-200 pt-5">
-            {stats.map((s, i) => (
-              <div key={s.l} className={cn('min-w-0', i > 0 && 'border-l border-ink-200 pl-4 md:pl-6')}>
-                <dt className="eyebrow">{s.l}</dt>
-                <dd className="mt-3 flex items-baseline gap-1.5">
-                  <span className="font-num text-num text-ink-900">{s.v}</span>
-                  <span className="text-xs text-ink-500">{s.u}</span>
-                </dd>
-              </div>
-            ))}
-          </dl>
+
+        <div className="flex min-w-0 flex-col justify-between px-1 lg:col-span-5 lg:px-0">
+          <div>
+            {cities.length > 0 && (
+              <p className="flex items-center gap-1.5 text-xs font-medium text-brand-600">
+                <MapPin className="size-3.5 shrink-0" strokeWidth={1.8} />
+                <span className="truncate">
+                  {cities.slice(0, 5).join(' · ')}
+                  {cities.length > 5 && ' 等'}
+                </span>
+              </p>
+            )}
+            <h2
+              id="cover-title"
+              className="text-display-md mt-2 text-balance text-ink-900 transition-colors group-hover:text-brand-600 [font-feature-settings:'halt'] [font-variant-numeric:lining-nums]"
+            >
+              {t.title}
+            </h2>
+            <p className="mt-3 line-clamp-3 text-[14.5px] leading-relaxed text-pretty text-ink-500">{summary}</p>
+          </div>
+
+          <div className="mt-6">
+            <div className="grid grid-cols-3 gap-2.5 rounded-2xl bg-ink-100/65 p-3.5">
+              {stats.map((s) => (
+                <div key={s.l} className="min-w-0">
+                  <dt className="text-[11px] font-medium text-ink-500">{s.l}</dt>
+                  <dd className="mt-1 flex items-baseline gap-1">
+                    <span className="font-num text-xl leading-none font-semibold text-ink-900">{s.v}</span>
+                    <span className="text-[11px] text-ink-500">{s.u}</span>
+                  </dd>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-4 flex items-center justify-between gap-3 pt-1">
+              <span className="inline-flex min-w-0 items-center gap-2.5">
+                <Avatar user={t.author} size={28} />
+                <span className="min-w-0">
+                  <span className="block truncate text-xs font-semibold text-ink-900">{t.author.nickname || t.author.username}</span>
+                  <span className="font-num block text-[11px] text-ink-400">
+                    {t.start_date ? dateRange(t.start_date, t.end_date) : dayjs(t.created_at).format('YYYY.MM.DD')}
+                  </span>
+                </span>
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-brand-600 transition-transform group-hover:translate-x-0.5">
+                阅读全文
+                <ArrowRight className="size-3.5" strokeWidth={2} />
+              </span>
+            </div>
+          </div>
         </div>
       </Link>
     </Reveal>
   )
 }
 
-/** 热门打卡地 / 避雷榜：两张主题卡片里的编号列表，两栏并排 */
+/** 热门打卡地 / 避雷榜：对称双栏 Bento 卡片 */
 function PlaceLists() {
   const hot = useQuery({ queryKey: ['places', 'hot-side'], queryFn: () => api.places.list({ sort: 'hot', page_size: 5 }) })
   const avoid = useQuery({ queryKey: ['places', 'avoid-side'], queryFn: () => api.places.list({ sort: 'avoid', page_size: 5 }) })
+
   const block = (eyebrow: string, title: string, items: typeof hot.data, to: string, variant: 'compact' | 'avoid', delay: number) =>
     !!items?.items.length && (
-      <Reveal delay={delay} className="min-w-0">
+      <Reveal delay={delay} className="th-card flex min-w-0 flex-col p-5 sm:p-6">
         <SectionHead
           eyebrow={eyebrow}
-          count={pad2(items.total)}
+          count={items.total}
           title={title}
-          extra={
-            <Link to={to} className="inline-flex h-10 items-center gap-1 text-[13px] text-ink-500 transition-colors hover:text-ink-900 md:h-8">
-              全部
-              <ArrowRight className="size-3.5" strokeWidth={1.5} />
-            </Link>
-          }
+          extra={<TextLink to={to}>全部</TextLink>}
         />
-        <ol className="th-card mt-6 divide-y divide-line px-5 md:mt-8 md:px-6">
+        <ol className="mt-4 divide-y divide-line/70">
           {items.items.map((p, i) => (
             <li key={p.id}>
               <PlaceRow place={p} rank={i + 1} variant={variant} />
@@ -417,42 +483,45 @@ function PlaceLists() {
         </ol>
       </Reveal>
     )
+
   if (!hot.data?.items.length && !avoid.data?.items.length) return null
   return (
-    <section className="mx-auto max-w-[90rem] px-4 pt-28 md:px-8 md:pt-40" aria-label="打卡地榜单">
-      <div className="grid gap-20 lg:grid-cols-2 lg:gap-8">
-        {block('Most Visited · 热门打卡地', '去的人最多', hot.data, '/places?sort=hot', 'compact', 0)}
-        {block('Caution · 避雷榜', '先避开这些', avoid.data, '/places?sort=avoid', 'avoid', 120)}
+    <section className="mx-auto max-w-7xl px-4 pt-14 sm:px-6 md:pt-20 lg:px-8" aria-label="打卡地榜单">
+      <div className="grid gap-6 lg:grid-cols-2">
+        {block('热门打卡地', '大家去得最多', hot.data, '/places?sort=hot', 'compact', 0)}
+        {block('真实避雷榜', '出发前先避坑', avoid.data, '/places?sort=avoid', 'avoid', 80)}
       </div>
-      <p className="caption mt-8 max-w-xl">榜单统计自公开旅程里的打卡评价：推荐、一般、踩雷，每一票都来自真实到访的人。</p>
     </section>
   )
 }
 
-/** 栏目索引：四张主题卡片（th-card：手帐虚线纸片、山野 / 晴海实心卡、夜航细线），序号 + 标题 + 一句说明 */
-function Index() {
+/** 功能导览：四张简洁圆润的 Apple Bento 卡片 */
+function FeatureBento() {
   return (
-    <Reveal as="section" className="mx-auto max-w-[90rem] px-4 pt-28 md:px-8 md:pt-40" aria-label="栏目">
-      <LabelRow label="Index · 本期栏目" count={pad2(sections.length)} />
-      <nav className="mt-6 grid gap-3 sm:grid-cols-2 md:mt-10 lg:grid-cols-4 lg:gap-4">
-        {sections.map((x, i) => (
-          <Link
-            key={x.t}
-            to={x.to}
-            className="th-card group flex min-h-40 flex-col justify-between gap-8 p-5 transition-[border-color,box-shadow] duration-300 hover:border-ink-300 hover:shadow-float md:min-h-48 md:p-6"
-          >
-            <span className="flex items-start justify-between">
-              <span className="font-num text-[length:var(--text-h2)] leading-none text-ink-400 transition-colors duration-300 group-hover:text-brand-600">
-                {pad2(i + 1)}
-              </span>
-              <ArrowUpRight className="size-4 text-ink-400 transition-colors duration-300 group-hover:text-ink-900" strokeWidth={1.5} />
-            </span>
-            <span>
-              <span className="font-display block text-[length:var(--text-card)] leading-tight text-ink-900">{x.t}</span>
-              <span className="caption mt-1.5 block max-w-[16rem]">{x.d}</span>
-            </span>
-          </Link>
-        ))}
+    <Reveal as="section" className="mx-auto max-w-7xl px-4 pt-14 sm:px-6 md:pt-20 lg:px-8" aria-label="核心体验">
+      <SectionHead eyebrow="探索更多" title="一站式旅行记录体验" />
+      <nav className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {featureCards.map((x) => {
+          const Icon = x.icon
+          return (
+            <Link
+              key={x.t}
+              to={x.to}
+              className="th-card group flex flex-col justify-between gap-6 p-5 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-float sm:p-6"
+            >
+              <div className="flex items-center justify-between">
+                <span className={cn('inline-flex size-10 items-center justify-center rounded-2xl', x.tone)}>
+                  <Icon className="size-5" strokeWidth={1.8} />
+                </span>
+                <ArrowUpRight className="size-4 text-ink-400 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-ink-900" />
+              </div>
+              <div>
+                <h3 className="font-display text-[length:var(--text-card)] leading-snug text-ink-900">{x.t}</h3>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-ink-500">{x.d}</p>
+              </div>
+            </Link>
+          )
+        })}
       </nav>
     </Reveal>
   )
@@ -465,14 +534,13 @@ export default function DiscoverPage() {
   const cover = useCover()
   const q = useInfiniteQuery({
     queryKey: ['trips', tab, phase],
-    queryFn: ({ pageParam }) => api.trips.list({ tab, phase, page: pageParam, page_size: 20 }),
+    queryFn: ({ pageParam }) => api.trips.list({ tab, phase, page: pageParam, page_size: 18 }),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.page * last.page_size < last.total ? last.page + 1 : undefined),
     enabled: tab !== 'following' || !!user,
   })
   const all = flattenPages(q.data?.pages)
   const total = q.data?.pages[0]?.total
-  // 默认视图里不再重复首屏照片和本期封面那两篇（筛选、换排序时照常列出全部）
   const shownAbove = new Set([cover.data?.hero?.id, cover.data?.story?.id].filter((x): x is number => x != null))
   const rest = tab === 'latest' && !phase ? all.filter((t) => !shownAbove.has(t.id)) : all
   const trips = rest.length ? rest : all
@@ -482,23 +550,25 @@ export default function DiscoverPage() {
       <Opening cover={cover.data} pending={cover.isPending} />
       {cover.data?.story && <CoverStory trip={cover.data.story} featured={cover.data.storyFeatured} />}
 
-      <section className="mx-auto max-w-[90rem] px-4 pt-28 md:px-8 md:pt-40" aria-labelledby="journal-title">
-        <LabelRow
-          label="The Journal · 旅程"
-          count={total != null ? `${total} 篇` : undefined}
-          extra={<FilterLinks<Phase | ''> label="类型" value={phase} onChange={setPhase} options={phaseOptions} className="-mr-3" />}
-        />
-        <div className="mt-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-4 md:mt-12">
-          <h2 id="journal-title" className="text-display-md font-normal">
-            大家的旅程
-          </h2>
-          <FilterLinks<Tab> label="排序" value={tab} onChange={setTab} options={tabOptions} className="text-[14px] md:-mr-3" />
+      <section className="mx-auto max-w-7xl px-4 pt-14 sm:px-6 md:pt-20 lg:px-8" aria-labelledby="journal-title">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <SectionHead
+            id="journal-title"
+            eyebrow="社区广场"
+            count={total != null ? `${total} 篇` : undefined}
+            title="大家的旅程"
+          />
+          <div className="flex flex-wrap items-center gap-3">
+            <FilterLinks<Phase | ''> label="类型" value={phase} onChange={setPhase} options={phaseOptions} />
+            <FilterLinks<Tab> label="排序" value={tab} onChange={setTab} options={tabOptions} />
+          </div>
         </div>
-        <div className="mt-10 md:mt-16">
+
+        <div className="mt-7 md:mt-8">
           {tab === 'following' && !user ? (
             <EmptyNote
-              title="登录后，看看你关注的人。"
-              desc="关注喜欢的旅行者，他们发布新旅程时会出现在这里。"
+              title="登录后查看关注动态"
+              desc="关注喜欢的旅行者，他们发布新旅程时会第一时间出现在这里。"
               action={<TextLink to="/login">去登录</TextLink>}
             />
           ) : q.isLoading ? (
@@ -507,8 +577,8 @@ export default function DiscoverPage() {
             <LoadError error={q.error} onRetry={() => q.refetch()} />
           ) : trips.length === 0 ? (
             <EmptyNote
-              title={tab === 'following' ? '关注的人还没有公开的旅程。' : '这里还没有公开的旅程。'}
-              desc="写下第一段旅程，成为这一期的封面。"
+              title={tab === 'following' ? '关注的人还没有公开旅程' : '这里还没有公开旅程'}
+              desc="规划或记录你的第一段旅行，点亮第一座城市。"
               action={user && <TextLink to="/trips/new">创建旅程</TextLink>}
             />
           ) : (
@@ -521,8 +591,7 @@ export default function DiscoverPage() {
       </section>
 
       <PlaceLists />
-      <Index />
-      <div className="h-24 md:h-40" />
+      <FeatureBento />
     </div>
   )
 }

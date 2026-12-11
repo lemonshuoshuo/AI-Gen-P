@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Camera } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, errorMessage, type Me } from '@/api'
+import { Note, PageHead } from '@/components/editorial'
 import { Avatar, Button, Field, Input, Modal, Textarea } from '@/components/ui'
 import { useSite } from '@/hooks/useSite'
 import { cn } from '@/lib/cn'
@@ -28,39 +29,19 @@ const expRules = [
 ] as const
 
 const sectionIds = [
-  ['appearance', '外观'],
-  ['profile', '资料'],
-  ['level', '等级'],
-  ['storage', '存储'],
-  ['security', '密码'],
-  ['delete', '注销'],
+  ['appearance', '外观主题'],
+  ['profile', '个人资料'],
+  ['level', '等级经验'],
+  ['storage', '存储空间'],
+  ['security', '密码安全'],
+  ['delete', '注销账号'],
 ] as const
 
-/** 字节数去掉多余的 0：「133.0 KB」→「133 KB」，「1.00 GB」→「1 GB」 */
 const tidyBytes = (n: number) =>
   fmtBytes(n)
     .replace(/\.0+(?=\s)/, '')
     .replace(/(\.\d*?)0+(?=\s)/, '$1')
 
-/** 默认头像：卡片底色 + 细线圈 + 主文字色的首字，不用彩色圆片 */
-const monoAvatar = '!bg-surface-2 ring-1 ring-inset ring-ink-300 !text-ink-800'
-
-/** 细线标签行：一条 border-t，左侧 eyebrow + 灰色序号，右侧补充 */
-function LabelRow({ label, count, extra }: { label: ReactNode; count?: ReactNode; extra?: ReactNode }) {
-  return (
-    <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-ink-200 pt-3 pb-1">
-      <p className="flex min-w-0 items-baseline gap-3">
-        <span className="eyebrow !text-ink-800">{label}</span>
-        {count != null && <span className="font-num text-[13px] text-ink-400">{count}</span>}
-      </p>
-      {extra}
-    </div>
-  )
-}
-
-/**
- * 一组设置：细线标签行，下面左栏标题 + 说明，右栏是一行行的设置。
- */
 function Section({
   id,
   eyebrow,
@@ -77,15 +58,19 @@ function Section({
   children: ReactNode
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="animate-slide-up scroll-mt-24 [animation-fill-mode:backwards]" style={{ animationDelay: `${index * 70}ms` }}>
-      <LabelRow label={eyebrow} count={String(index + 1).padStart(2, '0')} />
-      {/* 与「我的」「通知」同一套 12 栏：内容从第 5 栏起排 */}
-      <div className="mt-8 grid gap-x-8 gap-y-8 md:mt-12 lg:grid-cols-12">
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className="animate-slide-up scroll-mt-24 [animation-fill-mode:backwards]"
+      style={{ animationDelay: `${index * 55}ms` }}
+    >
+      <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
         <div className="lg:col-span-4">
-          <h2 id={`${id}-title`} className="text-display-md font-normal">
+          <span className="eyebrow !text-brand-600">{eyebrow}</span>
+          <h2 id={`${id}-title`} className="text-display-md mt-1.5 tracking-tight text-ink-900">
             {title}
           </h2>
-          {desc && <p className="mt-4 max-w-xs text-[13.5px] leading-[1.8] text-pretty text-ink-500">{desc}</p>}
+          {desc && <p className="mt-2 max-w-xs text-[13.5px] leading-relaxed text-pretty text-ink-500">{desc}</p>}
         </div>
         <div className="min-w-0 lg:col-span-8">{children}</div>
       </div>
@@ -93,7 +78,6 @@ function Section({
   )
 }
 
-/** 一行设置：左侧亮色标签 + 灰色说明，右侧控件；行间细线（由外层 divide-y 负责） */
 function Row({
   label,
   hint,
@@ -109,60 +93,56 @@ function Row({
 }) {
   const Label = htmlFor ? 'label' : 'p'
   return (
-    <div className={cn('grid gap-x-8 gap-y-3 py-6 sm:grid-cols-[11rem_minmax(0,1fr)] md:grid-cols-[13rem_minmax(0,1fr)]', className)}>
-      <div className="flex items-baseline justify-between gap-4 sm:block sm:pt-2.5">
-        <Label htmlFor={htmlFor} className="block text-[13px] text-ink-900">
+    <div className={cn('grid gap-x-6 gap-y-2.5 py-5 sm:grid-cols-[10rem_minmax(0,1fr)] md:grid-cols-[12rem_minmax(0,1fr)]', className)}>
+      <div className="flex items-baseline justify-between gap-3 sm:block sm:pt-2">
+        <Label htmlFor={htmlFor} className="block text-[13.5px] font-medium text-ink-900">
           {label}
         </Label>
-        {hint && <p className="caption sm:mt-0.5">{hint}</p>}
+        {hint && <p className="caption text-xs sm:mt-0.5">{hint}</p>}
       </div>
       <div className="min-w-0">{children}</div>
     </div>
   )
 }
 
-/** 未修改时的提交按钮：一道看得清的细线胶囊 + 灰字（而不是整体降到 40% 的实心块） */
-const idleBtn = 'disabled:border-ink-300 disabled:text-ink-400 disabled:opacity-100'
+const idleBtn = 'disabled:border-line disabled:text-ink-400 disabled:opacity-70'
 
-/** 表单尾部：右对齐的操作 */
 function Actions({ children }: { children: ReactNode }) {
-  return <div className="flex justify-end gap-2 pt-6">{children}</div>
+  return <div className="flex justify-end gap-2 border-t border-line/70 pt-4">{children}</div>
 }
 
-/** 极细的进度线：一道淡细线上叠一段主文字色，当前位置一粒小点 */
-function ProgressLine({ value, className, label, dotCls = 'bg-brand-500' }: { value: number; className?: string; label: string; dotCls?: string }) {
+/** 圆润现代进度条 */
+function ProgressBar({ value, className, label, barCls = 'bg-brand-fill' }: { value: number; className?: string; label: string; barCls?: string }) {
   const pct = Math.min(100, Math.max(0, value * 100))
   return (
     <div
-      className={cn('relative h-px bg-ink-300', className)}
+      className={cn('h-2 w-full overflow-hidden rounded-full bg-ink-100', className)}
       role="progressbar"
       aria-label={label}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(pct)}
     >
-      <div className="absolute inset-y-0 left-0 bg-ink-900 transition-all duration-700" style={{ width: `${pct}%` }} />
-      <span
-        className={cn('absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-4 ring-paper', dotCls)}
-        style={{ left: `${pct}%` }}
-        aria-hidden
-      />
+      <div className={cn('h-full rounded-full transition-all duration-700', barCls)} style={{ width: `${pct}%` }} />
     </div>
   )
 }
 
-/** 外观：五套主题 × 浅色 / 深色，点一下立即生效（保存在这台设备上） */
+/** 外观：六套主题（默认 Apple 液态玻璃 + 原有五套经典主题）× 浅色 / 深色 */
 function AppearanceSection() {
   const { pref, resolved, meta, setThemePref } = useTheme()
   const word = resolved.mode === 'dark' ? '深色' : '浅色'
-  // 没明确选过深浅色时跟着主题走（暮色、夜航默认深色，其余浅色）；选过之后换主题也保持
   const hint = !pref.modeChosen ? (
-    `跟着主题：${meta.name}默认是${word}，换主题时一起换`
+    `随主题自动切换（${meta.name}默认为${word}）`
   ) : (
     <>
-      {pref.mode === 'system' ? `跟随系统，现在是${word}` : `固定为${word}，换主题也不变`}
-      <button type="button" onClick={() => setThemePref({ modeChosen: false })} className="mt-1 block text-ink-700 underline underline-offset-4 hover:text-ink-900">
-        改回跟着主题
+      {pref.mode === 'system' ? `跟随系统（当前${word}）` : `固定为${word}`}
+      <button
+        type="button"
+        onClick={() => setThemePref({ modeChosen: false })}
+        className="mt-1 block text-xs font-medium text-brand-600 hover:underline"
+      >
+        恢复随主题切换
       </button>
     </>
   )
@@ -170,19 +150,22 @@ function AppearanceSection() {
     <Section
       id="appearance"
       index={0}
-      eyebrow="Appearance · 外观"
+      eyebrow="外观与主题"
       title="外观"
-      desc="五套主题，每套都有浅色和深色。选择后立即生效，只保存在这台设备上。"
+      desc="内置六套主题（默认 Apple 液态玻璃，并完整保留手帐、山野、晴海、暮色、夜航五套经典主题），每套均支持浅色与深色模式。"
     >
-      <div className="divide-y divide-ink-200 border-y border-ink-200">
-        <Row label="深浅色" hint={hint}>
+      <div className="th-card px-5 sm:px-6">
+        <Row label="外观模式" hint={hint}>
           <ModeSwitch className="max-sm:flex max-sm:w-full max-sm:[&>button]:flex-1" />
         </Row>
       </div>
-      <div className="mt-10">
-        <p className="eyebrow mb-4">
-          Themes · 主题<span className="ml-3 text-ink-400 normal-case">当前：{meta.name} · {meta.modeNames[resolved.mode]}</span>
-        </p>
+      <div className="mt-6">
+        <div className="mb-3 flex items-center justify-between px-1">
+          <span className="text-xs font-semibold text-ink-600">主题风格（6 套可选）</span>
+          <span className="text-xs text-ink-500">
+            当前：<span className="font-medium text-ink-900">{meta.name}</span> · {meta.modeNames[resolved.mode]}
+          </span>
+        </div>
         <ThemePicker />
       </div>
     </Section>
@@ -224,50 +207,53 @@ function ProfileSection({ user }: { user: Me }) {
   })
 
   return (
-    <Section id="profile" index={1} eyebrow="Profile · 资料" title="个人资料" desc="头像、昵称与简介会显示在你的主页和公开旅程上。">
-      <div className="divide-y divide-ink-200 border-y border-ink-200">
-        <Row label="头像" hint="JPG / PNG / WebP，会自动压缩">
-          <div className="flex items-center gap-5">
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              disabled={avatar.isPending}
-              className="group relative shrink-0 overflow-hidden rounded-full"
-              aria-label="更换头像"
-            >
-              <Avatar user={user} size={64} className={cn(monoAvatar, 'transition-transform duration-700 ease-out group-hover:scale-[1.03]')} />
-              <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/55 text-white opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                <Camera className="size-5" strokeWidth={1.25} />
-              </span>
-            </button>
-            <Button variant="outline" size="sm" loading={avatar.isPending} onClick={() => fileRef.current?.click()} className="max-sm:h-10">
-              更换头像
-            </Button>
-          </div>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              e.target.value = ''
-              if (f) avatar.mutate(f)
-            }}
-          />
-        </Row>
-      </div>
-
+    <Section id="profile" index={1} eyebrow="账号信息" title="个人资料" desc="头像、昵称与简介会展示在你的个人主页与公开旅程上。">
       <form
+        className="th-card px-5 pb-5 sm:px-6"
         onSubmit={(e) => {
           e.preventDefault()
           if (!nickname.trim()) return toast.error('昵称不能为空')
           save.mutate()
         }}
       >
-        <div className="divide-y divide-ink-200 border-b border-ink-200">
+        <div className="divide-y divide-line/70">
+          <Row label="头像" hint="支持 JPG / PNG / WebP">
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                disabled={avatar.isPending}
+                className="group relative shrink-0 overflow-hidden rounded-full ring-1 ring-line"
+                aria-label="更换头像"
+              >
+                <Avatar user={user} size={60} className="transition-transform duration-500 ease-out group-hover:scale-105" />
+                <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+                  <Camera className="size-4.5" strokeWidth={1.6} />
+                </span>
+              </button>
+              <Button variant="outline" size="sm" loading={avatar.isPending} onClick={() => fileRef.current?.click()}>
+                更换头像
+              </Button>
+            </div>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                e.target.value = ''
+                if (f) avatar.mutate(f)
+              }}
+            />
+          </Row>
           <Row label="用户名" hint="不可修改" htmlFor={`${uid}-u`}>
-            <Input id={`${uid}-u`} value={user.username} disabled className="max-w-md border-transparent bg-transparent px-0 font-num text-lg hover:border-transparent disabled:opacity-100" />
+            <Input
+              id={`${uid}-u`}
+              value={`@${user.username}`}
+              disabled
+              className="max-w-md border-transparent bg-ink-100/60 font-num text-ink-600 disabled:opacity-100"
+            />
           </Row>
           <Row label="昵称" hint="最多 20 字" htmlFor={`${uid}-n`}>
             <Input
@@ -310,7 +296,6 @@ function ProfileSection({ user }: { user: Me }) {
           </Row>
         </div>
         <Actions>
-          {/* 没有修改时是细线按钮，有修改才变成实心主按钮 */}
           <Button type="submit" variant={dirty ? 'primary' : 'outline'} className={dirty ? undefined : idleBtn} disabled={!dirty} loading={save.isPending}>
             保存资料
           </Button>
@@ -325,7 +310,6 @@ function LevelSection({ user }: { user: Me }) {
   const levels = site?.levels ?? []
   const cur = levels.find((l) => l.level === user.level)
   const next = levels.find((l) => l.level === user.level + 1)
-  // 满级时 next_level_exp 为 null
   const nextExp = user.next_level_exp ?? next?.min_exp ?? null
   const base = cur?.min_exp ?? 0
   const progress = nextExp ? (user.exp - base) / Math.max(1, nextExp - base) : 1
@@ -334,98 +318,99 @@ function LevelSection({ user }: { user: Me }) {
     <Section
       id="level"
       index={2}
-      eyebrow="Level · 等级"
+      eyebrow="成长体系"
       title="等级与经验"
-      desc="记录旅程、分享照片、获得点赞都会积累经验；等级越高，存储空间越大。"
+      desc="记录旅程、上传照片、获得互动都会累积经验；等级越高，附赠存储空间越大。"
     >
-      {/* 大数字 + 说明文字对 */}
-      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
-        <div className="flex items-baseline gap-3">
-          <span className="font-num text-num leading-none text-ink-900">{user.exp}</span>
-          <span className="text-[13px] text-ink-500">
-            {nextExp ? (
-              <>
-                / <span className="font-num text-xl">{nextExp}</span> 经验
-              </>
-            ) : (
-              '经验'
-            )}
-          </span>
-        </div>
-        <div className="pb-1 sm:text-right">
-          <p className="text-[13px] text-ink-900">
-            <span className="font-num italic">Lv.{user.level}</span> · {user.level_name}
-          </p>
-          <p className="caption mt-0.5">
-            {nextExp ? (
-              <>
-                再获得 <span className="font-num text-[15px] text-ink-700">{Math.max(0, nextExp - user.exp)}</span> 经验升级到{' '}
-                <span className="font-num italic">Lv.{user.level + 1}</span>
-                {next ? `「${next.name}」` : ''}
-              </>
-            ) : (
-              '已达到最高等级'
-            )}
-          </p>
-        </div>
-      </div>
-      <ProgressLine value={progress} label="升级进度" className="mt-8" />
-
-      {levels.length > 0 && (
-        <div className="mt-16 md:mt-20">
-          <p className="eyebrow">Levels · 等级一览</p>
-          <table className="mt-4 w-full text-[14px]">
-            <thead>
-              <tr className="border-y border-ink-200 text-left">
-                <th className="eyebrow py-3 pr-3 !font-medium">等级</th>
-                <th className="eyebrow px-3 py-3 !font-medium">称号</th>
-                <th className="eyebrow px-3 py-3 text-right !font-medium">所需经验</th>
-                <th className="eyebrow py-3 pl-3 text-right !font-medium">存储空间</th>
-              </tr>
-            </thead>
-            <tbody>
-              {levels.map((l) => {
-                const current = l.level === user.level
-                return (
-                  <tr key={l.level} className={cn('border-b border-ink-200', l.level > user.level ? 'text-ink-500' : 'text-ink-700')}>
-                    <td className="py-4 pr-3">
-                      <span className={cn('font-num text-[15px] italic', current && 'text-ink-900')}>Lv.{l.level}</span>
-                    </td>
-                    <td className="px-3 py-4">
-                      <span className={cn('font-display text-[17px]', current && 'text-ink-900')}>{l.name}</span>
-                      {current && (
-                        <span className="ml-3 inline-flex items-center gap-1.5 align-middle text-[12px] text-ink-700">
-                          <span className="size-1.5 rounded-full bg-brand-500" aria-hidden />
-                          当前
-                        </span>
-                      )}
-                    </td>
-                    <td className="font-num px-3 py-4 text-right text-[16px]">{l.min_exp}</td>
-                    <td className="font-num py-4 pl-3 text-right text-[16px] whitespace-nowrap">{tidyBytes(l.quota_mb * 1024 ** 2)}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      <div className="mt-16 md:mt-20">
-        <p className="eyebrow">How to earn · 如何获得经验</p>
-        {/* 像一份价目表：名称 …… 经验值 */}
-        <dl className="mt-4 grid gap-x-12 border-t border-ink-200 sm:grid-cols-2">
-          {expRules.map(([label, n]) => (
-            <div key={label} className="flex items-baseline gap-2 border-b border-ink-200 py-3.5">
-              <dt className="text-[14px] text-ink-600">{label}</dt>
-              <dd className="font-num ml-auto text-xl leading-none font-light text-ink-900">+{n}</dd>
+      <div className="space-y-5">
+        <div className="th-card p-5 sm:p-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="flex items-baseline gap-2">
+              <span className="font-num text-num leading-none text-ink-900">{user.exp}</span>
+              <span className="text-xs text-ink-500">
+                {nextExp ? (
+                  <>
+                    / <span className="font-num text-base text-ink-700">{nextExp}</span> 经验
+                  </>
+                ) : (
+                  '经验'
+                )}
+              </span>
             </div>
-          ))}
-        </dl>
-        {site && (
-          <p className="caption mt-4">
-            每天最多获得 <span className="font-num text-[15px] text-ink-700">{site.exp_daily_cap}</span> 经验（被设为精选不受此限制）
-          </p>
+            <div className="sm:text-right">
+              <p className="text-sm font-semibold text-ink-900">
+                <span className="font-num text-brand-600">Lv.{user.level}</span> · {user.level_name}
+              </p>
+              <p className="caption mt-0.5 text-xs">
+                {nextExp ? (
+                  <>
+                    再获得 <span className="font-num font-semibold text-ink-800">{Math.max(0, nextExp - user.exp)}</span> 经验升至{' '}
+                    <span className="font-num">Lv.{user.level + 1}</span>
+                    {next ? `「${next.name}」` : ''}
+                  </>
+                ) : (
+                  '已达到最高等级'
+                )}
+              </p>
+            </div>
+          </div>
+          <ProgressBar value={progress} label="升级进度" className="mt-4" />
+        </div>
+
+        {levels.length > 0 && (
+          <div className="th-card overflow-hidden p-5 sm:p-6">
+            <p className="mb-3 text-xs font-semibold text-ink-600">等级配额一览</p>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-line/80 text-left text-xs text-ink-500">
+                  <th className="pb-2.5 pr-3 font-medium">等级</th>
+                  <th className="px-3 pb-2.5 font-medium">称号</th>
+                  <th className="px-3 pb-2.5 text-right font-medium">所需经验</th>
+                  <th className="pb-2.5 pl-3 text-right font-medium">存储空间</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line/60">
+                {levels.map((l) => {
+                  const current = l.level === user.level
+                  return (
+                    <tr key={l.level} className={cn(l.level > user.level ? 'text-ink-500' : 'text-ink-800')}>
+                      <td className="py-3 pr-3">
+                        <span className={cn('font-num font-semibold', current && 'text-brand-600')}>Lv.{l.level}</span>
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className={cn('font-medium', current && 'text-ink-900')}>{l.name}</span>
+                        {current && (
+                          <span className="ml-2 inline-flex items-center rounded-full bg-brand-50 px-2 py-0.5 text-[10.5px] font-semibold text-brand-600">
+                            当前
+                          </span>
+                        )}
+                      </td>
+                      <td className="font-num px-3 py-3 text-right">{l.min_exp}</td>
+                      <td className="font-num py-3 pl-3 text-right whitespace-nowrap">{tidyBytes(l.quota_mb * 1024 ** 2)}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
+
+        <div className="th-card p-5 sm:p-6">
+          <p className="mb-3 text-xs font-semibold text-ink-600">如何获得经验</p>
+          <dl className="grid gap-x-8 divide-y divide-line/60 sm:grid-cols-2">
+            {expRules.map(([label, n], i) => (
+              <div key={label} className={cn('flex items-center justify-between py-2.5 text-sm', i < 2 && 'sm:border-t-0')}>
+                <dt className="text-ink-600">{label}</dt>
+                <dd className="font-num font-semibold text-brand-600">+{n}</dd>
+              </div>
+            ))}
+          </dl>
+          {site && (
+            <p className="caption mt-3 text-xs">
+              每日最多获得 <span className="font-num font-medium text-ink-800">{site.exp_daily_cap}</span> 经验（被设为精选不受每日上限限制）。
+            </p>
+          )}
+        </div>
       </div>
     </Section>
   )
@@ -434,38 +419,38 @@ function LevelSection({ user }: { user: Me }) {
 function StorageSection({ user }: { user: Me }) {
   const unlimited = user.storage_quota <= 0
   const ratio = unlimited ? 0 : user.storage_used / user.storage_quota
-  // 快满时小点变成赭黄 / 朱砂
-  const dotCls = ratio > 0.9 ? 'bg-brand-500' : ratio > 0.75 ? 'bg-amber-500' : 'bg-ink-900'
+  const barCls = ratio > 0.9 ? 'bg-red-500' : ratio > 0.75 ? 'bg-amber-500' : 'bg-brand-fill'
   const [used, usedUnit] = tidyBytes(user.storage_used).split(' ')
   return (
-    <Section id="storage" index={3} eyebrow="Storage · 存储" title="存储空间" desc="照片和 GPS 轨迹会占用存储空间。">
-      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
-        <div className="flex items-baseline gap-2">
-          <span className="font-num text-num leading-none text-ink-900">{used}</span>
-          <span className="font-num text-xl text-ink-500">{usedUnit}</span>
+    <Section id="storage" index={3} eyebrow="云端配额" title="存储空间" desc="高清照片与 GPS 轨迹文件会计入你的个人存储配额。">
+      <div className="th-card p-5 sm:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex items-baseline gap-1.5">
+            <span className="font-num text-num leading-none text-ink-900">{used}</span>
+            <span className="font-num text-base font-medium text-ink-500">{usedUnit}</span>
+          </div>
+          <div className="sm:text-right">
+            <p className="text-sm font-medium text-ink-900">
+              {unlimited ? (
+                '不限容量'
+              ) : (
+                <>
+                  共 <span className="font-num">{tidyBytes(user.storage_quota)}</span> · 已用{' '}
+                  <span className="font-num">{Math.round(ratio * 100)}%</span>
+                </>
+              )}
+            </p>
+            <p className="caption mt-0.5 text-xs">
+              {unlimited
+                ? '管理员账号不受存储配额限制'
+                : ratio > 0.9
+                  ? '存储空间即将用尽，升级可解锁更多空间'
+                  : '提升账号等级即可获得更大存储配额'}
+            </p>
+          </div>
         </div>
-        <div className="pb-1 sm:text-right">
-          <p className="text-[13px] text-ink-900">
-            {unlimited ? (
-              '不限容量'
-            ) : (
-              <>
-                共 <span className="font-num text-[15px]">{tidyBytes(user.storage_quota)}</span> · 已用{' '}
-                <span className="font-num text-[15px]">{Math.round(ratio * 100)}%</span>
-              </>
-            )}
-          </p>
-          <p className="caption mt-0.5">
-            {unlimited
-              ? '管理员账号不受存储空间限制'
-              : ratio > 0.9
-                ? '存储空间快用完了，提升等级可以获得更多空间'
-                : '等级越高，空间越大'}
-          </p>
-        </div>
+        {!unlimited && <ProgressBar value={ratio} label="存储空间使用比例" barCls={barCls} className="mt-4" />}
       </div>
-      {!unlimited && <ProgressLine value={ratio} label="存储空间使用比例" dotCls={dotCls} className="mt-8" />}
-      {unlimited && <div className="mt-8 h-px bg-ink-200" />}
     </Section>
   )
 }
@@ -490,9 +475,9 @@ function PasswordSection() {
   }
   const ready = !!form.old && !!form.next && !!form.confirm
   return (
-    <Section id="security" index={4} eyebrow="Security · 安全" title="修改密码" desc="修改后，其他设备上的登录会失效，需要重新登录。">
-      <form onSubmit={submit}>
-        <div className="divide-y divide-ink-200 border-y border-ink-200">
+    <Section id="security" index={4} eyebrow="账号安全" title="修改密码" desc="修改密码后，其他已登录设备将自动下线，需重新验证身份。">
+      <form onSubmit={submit} className="th-card px-5 pb-5 sm:px-6">
+        <div className="divide-y divide-line/70">
           <Row label="当前密码" htmlFor={`${uid}-o`}>
             <Input
               id={`${uid}-o`}
@@ -503,7 +488,7 @@ function PasswordSection() {
               className="max-w-md"
             />
           </Row>
-          <Row label="新密码" hint="8–64 位" htmlFor={`${uid}-n`}>
+          <Row label="新密码" hint="8–64 位字符" htmlFor={`${uid}-n`}>
             <Input
               id={`${uid}-n`}
               type="password"
@@ -543,11 +528,9 @@ function DeleteAccountSection({ user }: { user: Me }) {
     mutationFn: () => api.me.remove(password),
     onSuccess: async () => {
       toast.success('账号已注销，感谢使用')
-      // 服务端已作废全部登录：清除本地 token 和缓存的数据（其中 /auth/logout 请求会静默失败）
       await useAuth.getState().logout()
       nav('/', { replace: true })
     },
-    // 密码不正确、尝试次数过多（429）等：显示服务端的提示
     onError: (e) => toast.error(errorMessage(e)),
   })
   const close = () => {
@@ -557,21 +540,21 @@ function DeleteAccountSection({ user }: { user: Me }) {
     setAck(false)
   }
   return (
-    <Section id="delete" index={5} eyebrow="Danger zone · 注销" title="注销账号" desc="注销后账号无法恢复，请谨慎操作。">
-      <div className="border-y border-ink-200 py-6">
-        <p className="max-w-2xl text-[14px] leading-[1.9] text-ink-600">
-          只有你能编辑的旅程会被删除（含照片、轨迹和评论）；有其他共同作者的旅程会转交给最早加入的共同作者；你上传的照片和 GPS
-          轨迹全部删除，你的评论显示为「已删除」；点赞、收藏、关注、情侣绑定和所有设备上的登录都会解除。
-          <Link to="/legal/privacy" className="ml-1 text-ink-900 underline decoration-ink-300 underline-offset-4 hover:decoration-ink-900">
+    <Section id="delete" index={5} eyebrow="危险操作" title="注销账号" desc="账号一旦注销将永久删除个人数据且无法恢复，请谨慎操作。">
+      <div className="th-card p-5 sm:p-6">
+        <p className="text-[13.5px] leading-relaxed text-ink-600">
+          仅由你本人编辑的旅程将被永久删除（含照片、轨迹与评论）；有其他共同作者参与的旅程会自动转交给最早加入的协作者；你上传的照片与
+          GPS 轨迹将全部清除，点赞、收藏、关注与空间绑定关系也会一并解除。
+          <Link to="/legal/privacy" className="ml-1 font-medium text-brand-600 hover:underline">
             详见《隐私政策》
           </Link>
         </p>
         {isAdmin(user) ? (
-          <p className="mt-6 border-l border-ink-500 py-1 pl-4 text-[13.5px] leading-relaxed text-ink-700">
-            管理员账号不能注销；如需注销，请先让其他管理员取消你的管理员权限。
-          </p>
+          <Note tone="ink" label="提示" className="mt-4">
+            管理员账号无法直接注销；如需注销，请先由其他管理员移除你的管理权限。
+          </Note>
         ) : (
-          <div className="mt-6 flex justify-end">
+          <div className="mt-5 flex justify-end border-t border-line/70 pt-4">
             <Button variant="danger" onClick={() => setOpen(true)}>
               注销账号
             </Button>
@@ -594,7 +577,7 @@ function DeleteAccountSection({ user }: { user: Me }) {
         }
       >
         <div className="space-y-4">
-          <Field label="登录密码">
+          <Field label="请输入登录密码确认身份">
             <Input
               type="password"
               value={password}
@@ -603,14 +586,14 @@ function DeleteAccountSection({ user }: { user: Me }) {
               autoFocus
             />
           </Field>
-          <label className="flex items-start gap-2 text-sm text-ink-700">
+          <label className="flex items-start gap-2.5 text-sm text-ink-700">
             <input
               type="checkbox"
               checked={ack}
               onChange={(e) => setAck(e.target.checked)}
-              className="mt-0.5 size-4 shrink-0 accent-brand-600"
+              className="mt-0.5 size-4 shrink-0 rounded accent-red-600"
             />
-            我已了解注销后数据无法恢复
+            我已知晓注销后账号与个人数据将无法恢复
           </label>
         </div>
       </Modal>
@@ -620,35 +603,31 @@ function DeleteAccountSection({ user }: { user: Me }) {
 
 export default function SettingsPage() {
   const user = useAuth((s) => s.user)!
-  // 等级、经验和存储空间以服务端为准：每次打开都刷新
   useEffect(() => {
     void useAuth.getState().refreshMe()
   }, [])
   return (
-    <div className="mx-auto max-w-[90rem] px-4 pt-10 pb-24 [font-variant-numeric:lining-nums] md:px-8 md:pt-20 md:pb-32">
-      {/* 页头：细线标签行 + 页面标题；右栏导语与本页目录 */}
-      <header className="animate-slide-up">
-        <LabelRow label="Account · 账号" extra={<span className="text-[13px] text-ink-400">@{user.username}</span>} />
-        <div className="mt-8 grid gap-x-8 gap-y-6 md:mt-12 lg:grid-cols-12 lg:items-end">
-          <h1 className="text-display-lg lg:col-span-7">账号设置</h1>
-          <div className="lg:col-span-4 lg:col-start-9 lg:pb-3">
-            <p className="max-w-sm text-[14.5px] leading-[1.8] text-ink-500">外观主题、个人资料、等级经验、存储空间与账号安全。</p>
-            <nav aria-label="本页目录" className="mt-6 hidden flex-wrap gap-x-6 gap-y-1 lg:flex">
-              {sectionIds.map(([id, label], i) => (
-                <a
-                  key={id}
-                  href={`#${id}`}
-                  className="inline-flex h-8 items-baseline gap-1.5 text-[13px] text-ink-500 transition-colors duration-300 hover:text-ink-900"
-                >
-                  <span className="font-num text-ink-400">{String(i + 1).padStart(2, '0')}</span>
-                  {label}
-                </a>
-              ))}
-            </nav>
-          </div>
-        </div>
-      </header>
-      <div className="mt-16 space-y-20 md:mt-24 md:space-y-28">
+    <div className="mx-auto max-w-7xl px-4 pt-8 pb-20 sm:px-6 md:pt-12 lg:px-8 [font-variant-numeric:lining-nums]">
+      <PageHead
+        eyebrow="偏好与安全"
+        meta={`@${user.username}`}
+        title="账号设置"
+        dek="自定义站点外观与主题风格，管理个人资料、等级存储配额及账号安全。"
+      />
+
+      <nav aria-label="设置快捷导航" className="mt-6 flex flex-wrap gap-1.5 border-b border-line/70 pb-5">
+        {sectionIds.map(([id, label]) => (
+          <a
+            key={id}
+            href={`#${id}`}
+            className="th-chip h-8 px-3.5 text-xs font-medium"
+          >
+            {label}
+          </a>
+        ))}
+      </nav>
+
+      <div className="mt-10 space-y-14 md:mt-12 md:space-y-16">
         <AppearanceSection />
         <ProfileSection user={user} />
         <LevelSection user={user} />

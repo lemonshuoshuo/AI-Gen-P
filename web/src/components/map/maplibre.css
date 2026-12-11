@@ -155,6 +155,14 @@
   --marker-sel-ring: var(--marker-ring);
   --marker-sel-halo: var(--color-ink-900);
 }
+[data-theme='glass'] {
+  --pin-size: 26px;
+  --pin-font-size: 12px;
+  --pin-weight: 600;
+  --pin-ring-w: 2.5px;
+  --pin-tail-h: 6px;
+  --marker-sel-halo: var(--color-brand-500);
+}
 [data-theme='camp'] {
   --pin-size: 24px;
   --pin-font-size: 12px;
