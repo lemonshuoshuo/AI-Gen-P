@@ -1,11 +1,14 @@
-// 版式积木：细线区块头、页头、文字筛选、注记、细线邮戳、滚动淡入
-// 只给发现 / 社区相关页面用，样式全部取自主题令牌（字号档、选中态见 docs/DESIGN.md）
-import { useEffect, useId, useRef, useState, type CSSProperties, type ElementType, type ReactNode } from 'react'
+// 版式积木：现代简洁的 Apple 风格区块头、页头、分段筛选、提示卡片、邮戳徽章与滚动淡入
+// 样式全部取自主题令牌，兼容液态玻璃（默认）及原有五套经典主题
+import { useEffect, useId, useRef, useState, type CSSProperties, type ElementType, type KeyboardEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { ChevronRight } from 'lucide-react'
+import { GlassLens } from '@/components/liquid-glass'
 import { buttonClass, selectedClass } from '@/components/ui'
 import { cn } from '@/lib/cn'
+import { useTheme } from '@/theme'
 
-/* ---------------- 细线标签行：一条 border-t，下面左侧 eyebrow + 灰色计数，右侧操作 ---------------- */
+/* ---------------- 标签行：清爽克制的小标题栏 + 计数胶囊 + 右侧操作 ---------------- */
 export function LabelRow({
   label,
   count,
@@ -14,25 +17,27 @@ export function LabelRow({
   id,
 }: {
   label: ReactNode
-  /** 灰色计数 / 说明，紧跟在标签后面 */
   count?: ReactNode
   extra?: ReactNode
   className?: string
   id?: string
 }) {
   return (
-    <div className={cn('flex min-h-12 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-ink-200 pt-3 pb-1', className)}>
-      {/* div 而不是 p：标签里可能放导航（面包屑） */}
-      <div id={id} className="flex min-w-0 items-baseline gap-3">
-        <span className="eyebrow !text-ink-800">{label}</span>
-        {count != null && count !== '' && <span className="font-num text-[14px] leading-none text-ink-400">{count}</span>}
+    <div className={cn('flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-1.5', className)}>
+      <div id={id} className="flex min-w-0 items-center gap-2">
+        <span className="eyebrow !text-brand-600">{label}</span>
+        {count != null && count !== '' && (
+          <span className="font-num inline-flex items-center rounded-full bg-ink-100/90 px-2 py-0.5 text-[11.5px] leading-none text-ink-500">
+            {count}
+          </span>
+        )}
       </div>
       {extra}
     </div>
   )
 }
 
-/* ---------------- 页头：细线标签行 + 页面 H1（text-display-lg，手机 28–30px），右侧一句导语和操作 ---------------- */
+/* ---------------- 页头：紧凑平衡的 Apple 现代页头（消除左右大跨度割裂空白） ---------------- */
 export function PageHead({
   eyebrow,
   title,
@@ -45,27 +50,33 @@ export function PageHead({
   title: ReactNode
   dek?: ReactNode
   actions?: ReactNode
-  /** 标签行右侧的灰色小字（如总数） */
   meta?: ReactNode
   className?: string
 }) {
   return (
     <header className={cn('animate-slide-up', className)}>
-      {eyebrow && <LabelRow label={eyebrow} extra={meta && <span className="font-num text-[13px] text-ink-400">{meta}</span>} />}
-      <div className="mt-8 grid gap-x-8 gap-y-5 md:mt-12 lg:grid-cols-12 lg:items-end">
-        <h1 className="text-display-lg font-normal [font-variant-numeric:lining-nums] lg:col-span-7">{title}</h1>
-        {(dek || actions) && (
-          <div className="flex flex-col items-start gap-5 lg:col-span-4 lg:col-start-9 lg:pb-1">
-            {dek && <p className="max-w-sm text-[14px] leading-[1.8] text-pretty text-ink-500">{dek}</p>}
-            {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-          </div>
-        )}
+      <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+        <div className="min-w-0 max-w-2xl">
+          {(eyebrow || meta) && (
+            <div className="mb-2.5 flex flex-wrap items-center gap-2.5">
+              {eyebrow && <span className="eyebrow !text-brand-600">{eyebrow}</span>}
+              {meta && (
+                <span className="font-num inline-flex items-center rounded-full bg-ink-100/90 px-2.5 py-0.5 text-xs text-ink-500">
+                  {meta}
+                </span>
+              )}
+            </div>
+          )}
+          <h1 className="text-display-lg tracking-tight text-ink-900 [font-variant-numeric:lining-nums]">{title}</h1>
+          {dek && <p className="mt-2.5 max-w-xl text-[14.5px] leading-relaxed text-pretty text-ink-500">{dek}</p>}
+        </div>
+        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2.5">{actions}</div>}
       </div>
     </header>
   )
 }
 
-/* ---------------- 区块头（Exemplar 式）：细线 + 标签行，再往下是大号标题 ---------------- */
+/* ---------------- 区块头：眉标 + 标题左对齐，右侧操作同行底部对齐，紧凑自然 ---------------- */
 export function SectionHead({
   eyebrow,
   count,
@@ -83,21 +94,47 @@ export function SectionHead({
   titleClassName?: string
   id?: string
 }) {
+  if (!title) {
+    return <LabelRow id={id} label={eyebrow} count={count} extra={extra} className={className} />
+  }
   return (
-    <div className={className}>
-      <LabelRow label={eyebrow} count={count} extra={extra} />
-      {title && (
-        <h2 id={id} className={cn("text-display-md mt-8 [font-feature-settings:'halt'] [font-variant-numeric:lining-nums] md:mt-12", titleClassName)}>
+    <div className={cn('flex flex-wrap items-end justify-between gap-x-6 gap-y-3', className)}>
+      <div className="min-w-0">
+        {(eyebrow || count != null) && (
+          <div className="mb-1.5 flex items-center gap-2">
+            {eyebrow && <span className="eyebrow !text-brand-600">{eyebrow}</span>}
+            {count != null && count !== '' && (
+              <span className="font-num inline-flex items-center rounded-full bg-ink-100/90 px-2 py-0.5 text-[11.5px] leading-none text-ink-500">
+                {count}
+              </span>
+            )}
+          </div>
+        )}
+        <h2 id={id} className={cn("text-display-md tracking-tight text-ink-900 [font-feature-settings:'halt'] [font-variant-numeric:lining-nums]", titleClassName)}>
           {title}
         </h2>
-      )}
+      </div>
+      {extra && <div className="flex shrink-0 items-center gap-2">{extra}</div>}
     </div>
   )
 }
 
+function radioArrowKeys(e: KeyboardEvent<HTMLElement>) {
+  if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
+  const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]:not(:disabled)')]
+  const i = items.indexOf(document.activeElement as HTMLElement)
+  if (i < 0 || !items.length) return
+  e.preventDefault()
+  const n = items.length
+  const next =
+    e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (i + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1) + n) % n
+  items[next].focus()
+  items[next].click()
+}
+
 /*
- * 文字筛选：「全部 / 游记 / 路线攻略」「热门 / 高分 / 避雷榜」。用主题的 Tab 语言（selectedClass 'filter'）：
- * 手帐 / 晴海 / 夜航是 ink-900 + 600 字重 + 2px 强调色下划线，山野 / 暮色是实心胶囊；未选中 ink-500，不靠「变灰」表达选中
+ * 筛选组：在液态玻璃主题下自动升级为带真实 WebGL2 光学透镜的胶囊分段器（同高 36px）；
+ * 原有五套主题继续保留各自的 selectedClass('filter') 样式语言。
  */
 export function FilterLinks<T extends string>({
   value,
@@ -109,12 +146,57 @@ export function FilterLinks<T extends string>({
   value: T
   onChange: (v: T) => void
   options: { value: T; label: ReactNode }[]
-  /** 组名：显示为 eyebrow，同时作为读屏的分组名称 */
   label?: string
-  /** @deprecated 不再显示斜线分隔（选项之间只用间距），保留以兼容旧的调用 */
+  /** @deprecated 保留以兼容旧的调用 */
   separator?: boolean
   className?: string
 }) {
+  const isGlass = useTheme().theme === 'glass'
+
+  if (isGlass) {
+    return (
+      <div className={cn('inline-flex max-w-full flex-wrap items-center gap-2.5', className)}>
+        {label && (
+          <span aria-hidden className="eyebrow text-ink-400">
+            {label}
+          </span>
+        )}
+        <div
+          role="radiogroup"
+          aria-label={label}
+          data-glass-host=""
+          onKeyDown={radioArrowKeys}
+          className="th-seg flex-wrap gap-0.5 p-1"
+        >
+          <GlassLens value={value} />
+          {options.map((o) => {
+            const active = o.value === value
+            return (
+              <button
+                key={o.value || '_all'}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                data-lens-managed=""
+                onClick={() => onChange(o.value)}
+                className="th-seg-item inline-flex h-8 items-center px-3.5 text-[13px] font-medium whitespace-nowrap"
+              >
+                {active && (
+                  <span
+                    aria-hidden
+                    data-glass-highlight=""
+                    className="pointer-events-none absolute inset-0 rounded-full bg-[var(--seg-on-bg)] shadow-xs ring-1 ring-black/[0.04] transition-opacity duration-150 dark:ring-white/12 [[data-glass-moving]_&]:opacity-0"
+                  />
+                )}
+                <span className="relative z-20 [[data-glass-traveling]_&]:text-ink-500">{o.label}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div role="group" aria-label={label} className={cn('flex flex-wrap items-center gap-x-1 gap-y-1 text-[13.5px]', className)}>
       {label && (
@@ -130,7 +212,7 @@ export function FilterLinks<T extends string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(o.value)}
-            className={selectedClass(active, 'filter', 'inline-flex h-10 items-center px-3 whitespace-nowrap md:h-8')}
+            className={selectedClass(active, 'filter', 'inline-flex h-9 items-center px-3 whitespace-nowrap')}
           >
             {o.label}
           </button>
@@ -140,7 +222,7 @@ export function FilterLinks<T extends string>({
   )
 }
 
-/* ---------------- 空状态：细线下左对齐的一行宋体 + 灰字说明 + 文字链接（不用图标和胶囊按钮） ---------------- */
+/* ---------------- 空状态：干净圆润的留白卡片 ---------------- */
 export function EmptyNote({
   title,
   desc,
@@ -153,38 +235,35 @@ export function EmptyNote({
   className?: string
 }) {
   return (
-    <div className={cn('animate-fade-in max-w-2xl', className)}>
+    <div className={cn('th-card animate-fade-in flex flex-col items-center justify-center px-6 py-14 text-center', className)}>
       <p className="text-display-md text-ink-900 [font-feature-settings:'halt'] [font-variant-numeric:lining-nums]">{title}</p>
-      {desc && <p className="caption mt-3 max-w-md text-[14px] leading-relaxed text-pretty">{desc}</p>}
-      {action && <div className="mt-5 flex flex-wrap items-center gap-x-8">{action}</div>}
+      {desc && <p className="caption mt-2.5 max-w-md text-[14px] leading-relaxed text-pretty">{desc}</p>}
+      {action && <div className="mt-5 flex flex-wrap items-center justify-center gap-4">{action}</div>}
     </div>
   )
 }
 
-/** 文字 + →：安静的链接式操作（手机上 40px 高） */
+/** Apple 风格的轻量操作链接（蓝字 + 细腻右箭头，手机 40px 触控高） */
 export function TextLink({ to, children, className }: { to: string; children: ReactNode; className?: string }) {
   return (
     <Link
       to={to}
       className={cn(
-        'group inline-flex min-h-10 items-center gap-2 text-[13.5px] text-ink-900 underline decoration-ink-300 underline-offset-[6px] transition-colors duration-300 hover:decoration-ink-900',
+        'group inline-flex min-h-9 items-center gap-1 text-[13.5px] font-medium text-brand-600 transition-colors hover:text-brand-700',
         className,
       )}
     >
       {children}
-      <span aria-hidden className="no-underline transition-transform duration-300 group-hover:translate-x-0.5">
-        →
-      </span>
+      <ChevronRight aria-hidden className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" strokeWidth={2} />
     </Link>
   )
 }
 
-/* ---------------- 注记：左侧一条细线的说明文字（代替彩色底的提示框） ---------------- */
-// caution 是「踩雷 / 避雷」的提醒：用踩雷的红色（强调色在山野是绿、晴海是蓝，不能表达警示）
+/* ---------------- 注记：柔和圆角提示卡 ---------------- */
 const noteTone = {
-  ink: 'border-ink-400 text-ink-600',
-  caution: 'border-red-500 text-ink-700',
-  amber: 'border-amber-500 text-ink-700',
+  ink: 'border-line bg-ink-100/55 text-ink-600',
+  caution: 'border-red-500/25 bg-red-50/75 text-ink-700',
+  amber: 'border-amber-500/25 bg-amber-50/75 text-ink-700',
 }
 export function Note({
   tone = 'ink',
@@ -198,9 +277,9 @@ export function Note({
   className?: string
 }) {
   return (
-    <div className={cn('border-l py-1 pl-4 text-[13.5px] leading-relaxed', noteTone[tone], className)}>
+    <div className={cn('rounded-2xl border px-4 py-3 text-[13.5px] leading-relaxed', noteTone[tone], className)}>
       {label && (
-        <span className={cn('eyebrow mr-2', tone === 'caution' ? '!text-red-600' : tone === 'amber' && '!text-amber-600')}>
+        <span className={cn('eyebrow mr-2', tone === 'caution' ? '!text-red-600' : tone === 'amber' ? '!text-amber-600' : '!text-ink-700')}>
           {label}
         </span>
       )}
@@ -209,7 +288,7 @@ export function Note({
   )
 }
 
-/* ---------------- 细线邮戳：双圈 + 环形小字 + 中间 Cormorant 数字 ---------------- */
+/* ---------------- 细线邮戳（保留供手帐/足迹印章使用） ---------------- */
 export function Postmark({
   value,
   unit,
@@ -220,12 +299,9 @@ export function Postmark({
 }: {
   value: string
   unit: string
-  /** 沿外圈排的一行小字，自动撑满一圈 */
   ring: string
-  /** 环形小字的类名：窄小的邮戳上可以按容器宽度隐藏 */
   ringClassName?: string
   className?: string
-  /** 邮戳左侧的波浪注销线 */
   waves?: boolean
 }) {
   const id = `pm${useId().replace(/[^a-zA-Z0-9]/g, '')}`
@@ -283,7 +359,7 @@ export function Postmark({
   )
 }
 
-/* ---------------- 滚动淡入：进入视口时缓慢上移显现（只一次；减少动效时直接显示） ---------------- */
+/* ---------------- 滚动淡入 ---------------- */
 export function Reveal({
   as: Tag = 'div',
   delay = 0,
@@ -292,7 +368,6 @@ export function Reveal({
   ...rest
 }: {
   as?: ElementType
-  /** 毫秒，同一组元素错开 60–80ms */
   delay?: number
   className?: string
   children?: ReactNode
@@ -315,7 +390,7 @@ export function Reveal({
           io.disconnect()
         }
       },
-      { rootMargin: '0px 0px -8% 0px' },
+      { rootMargin: '0px 0px -6% 0px' },
     )
     io.observe(el)
     return () => io.disconnect()
@@ -327,7 +402,7 @@ export function Reveal({
       style={style}
       data-shown={shown || undefined}
       className={cn(
-        'translate-y-6 opacity-0 transition-[opacity,translate] duration-[900ms] ease-out-expo data-[shown]:translate-y-0 data-[shown]:opacity-100 motion-reduce:translate-y-0 motion-reduce:opacity-100 motion-reduce:transition-none',
+        'translate-y-4 opacity-0 transition-[opacity,translate] duration-700 ease-out-expo data-[shown]:translate-y-0 data-[shown]:opacity-100 motion-reduce:translate-y-0 motion-reduce:opacity-100 motion-reduce:transition-none',
         className,
       )}
       {...rest}
@@ -340,7 +415,7 @@ export function Reveal({
 const ETHNIC = '(?:藏|彝|白|傣|苗|侗|土家|布依|壮|哈尼|景颇|傈僳|朝鲜|回|蒙古|哈萨克|柯尔克孜|羌|黎|瑶|畲|纳西|怒|独龙)族?'
 const PREFECTURE = new RegExp(`^(.+?)(?:${ETHNIC})+自治[州县]$`)
 
-/** 城市名的短写（封面大字、列表小字）：杭州市 → 杭州，大理白族自治州 → 大理，稻城县 → 稻城 */
+/** 城市名的短写：杭州市 → 杭州，大理白族自治州 → 大理 */
 export function cityShort(name: string) {
   const m = name.match(PREFECTURE)
   if (m && m[1].length >= 2) return m[1]
@@ -351,7 +426,7 @@ export function cityShort(name: string) {
 /** 两位序号：1 → 01 */
 export const pad2 = (n: number) => String(n).padStart(2, '0')
 
-/** 列表底部「加载更多」：细线之间一个细线胶囊 */
+/** 列表底部「加载更多」：干净居中的胶囊按钮 */
 export function MoreButton({
   onClick,
   loading,
@@ -364,12 +439,15 @@ export function MoreButton({
   className?: string
 }) {
   return (
-    <div className={cn('flex items-center gap-5 pt-16', className)}>
-      <span className="h-px flex-1 bg-line" />
-      <button type="button" onClick={onClick} disabled={loading} className={buttonClass({ variant: 'outline', className: 'px-6 tracking-[0.06em]' })}>
+    <div className={cn('flex justify-center pt-10', className)}>
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={loading}
+        className={buttonClass({ variant: 'outline', className: 'px-7' })}
+      >
         {loading ? '加载中…' : children}
       </button>
-      <span className="h-px flex-1 bg-line" />
     </div>
   )
 }

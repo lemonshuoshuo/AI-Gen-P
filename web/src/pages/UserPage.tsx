@@ -1,10 +1,10 @@
 import { lazy, Suspense, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Flag, Heart, Settings, UserCheck, UserPlus } from 'lucide-react'
+import { ChevronRight, Flag, Heart, Settings, UserCheck, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, errorMessage, isNotFound, type UserProfile } from '@/api'
-import { EmptyNote, FilterLinks, LabelRow, MoreButton, TextLink } from '@/components/editorial'
+import { EmptyNote, FilterLinks, MoreButton, SectionHead, TextLink } from '@/components/editorial'
 import { ReportDialog } from '@/components/report/ReportDialog'
 import { FootprintStats } from '@/components/three/FootprintStats'
 import { TripGrid, TripGridSkeleton } from '@/components/trip/TripCard'
@@ -17,12 +17,10 @@ import { flattenPages } from '@/lib/pages'
 
 type Tab = 'trips' | 'footprints'
 
-// 足迹地图（maplibre + deck.gl）只在「足迹地图」标签页用到：按需加载，默认的旅程列表不用等它
 const loadFootprintsView = () => import('@/components/three/FootprintsView')
 const FootprintsView = lazy(() => loadFootprintsView().then((m) => ({ default: m.FootprintsView })))
 
 function FollowList({ username, kind, onClose }: { username: string; kind: 'followers' | 'following' | null; onClose: () => void }) {
-  // 服务端每页最多 50 条：分页加载，粉丝多的博主也能看全
   const q = useInfiniteQuery({
     queryKey: ['follow-list', username, kind],
     queryFn: ({ pageParam }) =>
@@ -38,21 +36,19 @@ function FollowList({ username, kind, onClose }: { username: string; kind: 'foll
     <Modal open={!!kind} onClose={onClose} title={kind === 'followers' ? '粉丝' : '关注'}>
       <div>
         {q.isSuccess && users.length === 0 && <p className="py-8 text-center text-sm text-ink-400">暂时还没有</p>}
-        <ul className="divide-y divide-ink-200">
+        <ul className="divide-y divide-line/70">
           {users.map((u) => (
             <li key={u.id}>
-              <Link to={`/u/${u.username}`} onClick={onClose} className="group flex min-h-14 items-center gap-3 py-3">
-                <Avatar user={u} size={34} />
-                <UserName user={u} link={false} className="text-[15px] text-ink-900 transition-colors group-hover:text-ink-600" />
-                <span aria-hidden className="ml-auto text-ink-300 transition-colors group-hover:text-ink-900">
-                  →
-                </span>
+              <Link to={`/u/${u.username}`} onClick={onClose} className="group flex min-h-13 items-center gap-3 py-2.5">
+                <Avatar user={u} size={36} />
+                <UserName user={u} link={false} className="text-[15px] text-ink-900 transition-colors group-hover:text-brand-600" />
+                <ChevronRight aria-hidden className="ml-auto size-4 text-ink-300 transition-transform group-hover:translate-x-0.5 group-hover:text-ink-700" />
               </Link>
             </li>
           ))}
         </ul>
         {q.hasNextPage && (
-          <div className="flex justify-center pt-2">
+          <div className="flex justify-center pt-3">
             <Button variant="outline" size="sm" loading={q.isFetchingNextPage} onClick={() => q.fetchNextPage()}>
               加载更多
             </Button>
@@ -68,11 +64,11 @@ function PartnerLink({ partner, className }: { partner: NonNullable<UserProfile[
     <Link
       to={`/u/${partner.username}`}
       className={cn(
-        'inline-flex min-h-10 items-center gap-2 text-[13px] text-ink-700 underline decoration-ink-300 underline-offset-4 transition-colors hover:text-ink-900 hover:decoration-ink-900',
+        'inline-flex items-center gap-1.5 rounded-full bg-pink-50 px-3 py-1 text-xs font-medium text-pink-700 transition-colors hover:bg-pink-100',
         className,
       )}
     >
-      <Heart className="size-3.5 text-pink-500" strokeWidth={1.5} />和 {partner.nickname || partner.username} 一起旅行中
+      <Heart className="size-3.5 fill-pink-500 text-pink-500" strokeWidth={1.5} />与 {partner.nickname || partner.username} 一起旅行中
     </Link>
   )
 }
@@ -103,124 +99,93 @@ export default function UserPage() {
   })
 
   if (isLoading) return <PageLoader />
-  // 后台刷新失败时保留已加载的资料；404 说明账号已注销
   if (!user || isNotFound(error))
     return <LoadError className="min-h-[60vh]" error={error} notFoundTitle="用户不存在" onRetry={() => refetch()} />
   const items = flattenPages(trips.data?.pages)
 
   const stats = [
-    { en: 'Trips', zh: '旅程', n: user.stats.trips },
-    { en: 'Followers', zh: '粉丝', n: user.stats.followers, open: 'followers' as const },
-    { en: 'Following', zh: '关注', n: user.stats.following, open: 'following' as const },
-    { en: 'Likes', zh: '获赞', n: user.stats.likes },
+    { zh: '旅程', n: user.stats.trips },
+    { zh: '粉丝', n: user.stats.followers, open: 'followers' as const },
+    { zh: '关注', n: user.stats.following, open: 'following' as const },
+    { zh: '获赞', n: user.stats.likes },
   ]
 
   const tripsLabel = user.is_me ? '我的旅程' : 'TA 的旅程'
 
   return (
-    <div className="[font-variant-numeric:lining-nums]">
-      <header className="mx-auto max-w-[90rem] px-4 pt-10 md:px-8 md:pt-16">
-        <LabelRow label="Traveller · 旅人档案" count={`No. ${String(user.id).padStart(4, '0')}`} />
-        <div className="animate-slide-up mt-10 grid gap-x-8 gap-y-8 md:mt-14 lg:grid-cols-12 lg:items-end">
-          <div className="min-w-0 lg:col-span-8">
-            {/* 头像外的细线圈画在头像框之内：外缘正好落在栏线上 */}
-            <span className="mb-6 inline-flex rounded-full border border-ink-200 p-1.5 lg:hidden">
-              <Avatar user={user} size={64} className="!bg-ink-100 !text-ink-900" />
-            </span>
-            <h1 className="text-display-lg font-normal break-words">{user.nickname || user.username}</h1>
-            {/* 说明文字对：等级（亮）+ 账号与加入时间（灰） */}
-            <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-900 md:mt-5">
-              <span>
-                Lv.<span className="font-num text-[14px]">{user.level}</span>
-              </span>
-              <span aria-hidden className="text-ink-300">
-                ·
-              </span>
-              <span>{user.level_name}</span>
-              {user.role === 'admin' && (
-                <>
-                  <span aria-hidden className="text-ink-300">
-                    ·
-                  </span>
-                  <span className="text-ink-700">管理员</span>
-                </>
-              )}
-            </p>
-            <p className="caption mt-0.5">
-              @{user.username} · <span className="font-num text-[14px]">{fmtDate(user.created_at)}</span> 加入
-            </p>
-            {!user.bio && user.partner && <PartnerLink partner={user.partner} className="mt-5" />}
-          </div>
-          <div className="flex flex-col items-start gap-6 lg:col-span-4 lg:items-end">
-            <span className="hidden rounded-full border border-ink-200 p-2 lg:inline-flex">
-              <Avatar user={user} size={96} className="!bg-ink-100 !text-ink-900" />
-            </span>
-            <div className="flex items-center gap-2">
-              {user.is_me ? (
-                <Link to="/settings" className={buttonClass({ variant: 'outline' })}>
-                  <Settings className="size-4" strokeWidth={1.5} />
-                  编辑资料
-                </Link>
-              ) : (
-                <>
-                  <Button
-                    variant={user.is_following ? 'outline' : 'primary'}
-                    loading={follow.isPending}
-                    icon={
-                      user.is_following ? <UserCheck className="size-4" strokeWidth={1.5} /> : <UserPlus className="size-4" strokeWidth={1.5} />
-                    }
-                    onClick={() => requireAuth(() => follow.mutate())}
-                  >
-                    {user.is_following ? '已关注' : '关注'}
-                  </Button>
-                  <Button variant="ghost" className="w-10 px-0" aria-label="举报" title="举报" onClick={() => requireAuth(() => setReport(true))}>
-                    <Flag className="size-4" strokeWidth={1.25} />
-                  </Button>
-                </>
-              )}
+    <div className="mx-auto max-w-7xl px-4 pt-8 pb-20 sm:px-6 md:pt-12 lg:px-8 [font-variant-numeric:lining-nums]">
+      <header className="th-card animate-slide-up p-6 sm:p-8">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-4 sm:gap-5">
+            <Avatar user={user} size={72} className="ring-2 ring-line/60" />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="font-display truncate text-2xl font-semibold tracking-tight text-ink-900 sm:text-3xl">
+                  {user.nickname || user.username}
+                </h1>
+                <span className="font-num rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-600">
+                  Lv.{user.level} {user.level_name}
+                </span>
+                {user.role === 'admin' && (
+                  <span className="rounded-full bg-ink-100 px-2 py-0.5 text-xs font-medium text-ink-600">管理员</span>
+                )}
+              </div>
+              <p className="mt-1 text-xs text-ink-500">
+                @{user.username} · <span className="font-num">{fmtDate(user.created_at)}</span> 加入
+              </p>
+              {user.partner && <PartnerLink partner={user.partner} className="mt-2.5" />}
             </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {user.is_me ? (
+              <Link to="/settings" className={buttonClass({ variant: 'outline' })}>
+                <Settings className="size-4" strokeWidth={1.75} />
+                编辑资料
+              </Link>
+            ) : (
+              <>
+                <Button
+                  variant={user.is_following ? 'outline' : 'primary'}
+                  loading={follow.isPending}
+                  icon={
+                    user.is_following ? <UserCheck className="size-4" strokeWidth={1.75} /> : <UserPlus className="size-4" strokeWidth={1.75} />
+                  }
+                  onClick={() => requireAuth(() => follow.mutate())}
+                >
+                  {user.is_following ? '已关注' : '关注'}
+                </Button>
+                <Button variant="ghost" className="w-10 px-0" aria-label="举报" title="举报" onClick={() => requireAuth(() => setReport(true))}>
+                  <Flag className="size-4" strokeWidth={1.5} />
+                </Button>
+              </>
+            )}
           </div>
         </div>
 
         {user.bio && (
-          <div className="mt-10 max-w-3xl md:mt-14">
-            <p className="font-display text-[1.1875rem] leading-[1.7] text-ink-700 md:text-[1.3125rem] md:leading-[1.65]">
-              <span aria-hidden className="font-num mr-1 text-ink-400">
-                &ldquo;
-              </span>
-              {user.bio}
-              <span aria-hidden className="font-num ml-1 text-ink-400">
-                &rdquo;
-              </span>
-            </p>
-            {user.partner && <PartnerLink partner={user.partner} className="mt-5" />}
-          </div>
+          <p className="mt-5 max-w-3xl text-[14.5px] leading-relaxed text-ink-600">{user.bio}</p>
         )}
 
-        {/* 统计：主题的大数字（font-num text-num），之间用竖细线分隔 */}
-        <dl className={cn('grid grid-cols-2 border-y border-ink-200 md:grid-cols-4', user.bio ? 'mt-10 md:mt-14' : 'mt-10 md:mt-12')}>
-          {stats.map((x, i) => {
+        <dl className="mt-6 grid grid-cols-4 gap-3 rounded-2xl bg-ink-100/60 p-4 text-center">
+          {stats.map((x) => {
             const inner = (
               <>
-                <dt className="eyebrow">
-                  {x.en} · {x.zh}
-                </dt>
-                <dd className="font-num text-num mt-3 text-ink-900 transition-colors duration-300">{x.n}</dd>
+                <dd className="font-num text-xl leading-none font-semibold text-ink-900 transition-colors sm:text-2xl">{x.n}</dd>
+                <dt className="mt-1.5 text-xs text-ink-500">{x.zh}</dt>
               </>
             )
-            const cls = cn(
-              'block py-5 text-left md:py-6',
-              i % 2 === 1 && 'border-l border-ink-200 pl-5',
-              i >= 2 && 'border-t border-ink-200 md:border-t-0',
-              i === 2 && 'md:border-l md:pl-6',
-              i > 0 && 'md:pl-6',
-            )
             return x.open ? (
-              <button key={x.en} type="button" onClick={() => setList(x.open)} className={cn(cls, 'group hover:[&_dd]:text-brand-700')}>
+              <button
+                key={x.zh}
+                type="button"
+                onClick={() => setList(x.open)}
+                className="rounded-xl py-1 transition-colors hover:bg-surface/70 hover:[&_dd]:text-brand-600"
+              >
                 {inner}
               </button>
             ) : (
-              <div key={x.en} className={cls}>
+              <div key={x.zh} className="py-1">
                 {inner}
               </div>
             )
@@ -228,40 +193,38 @@ export default function UserPage() {
         </dl>
       </header>
 
-      <section className="mx-auto max-w-[90rem] px-4 pt-20 pb-24 md:px-8 md:pt-28 md:pb-32" aria-labelledby="user-tab-title">
-        <LabelRow
-          label={tab === 'trips' ? 'Journeys · 旅程' : 'Footprints · 足迹'}
-          count={tab === 'trips' && trips.data ? `${trips.data.pages[0].total} 段` : undefined}
-          extra={
-            <FilterLinks<Tab>
-              label="查看"
-              value={tab}
-              onChange={(t) => {
-                if (t === 'footprints') void loadFootprintsView() // 与足迹数据同时下载
-                setTab(t)
-              }}
-              className="-mr-3"
-              options={[
-                { value: 'trips', label: tripsLabel },
-                { value: 'footprints', label: '足迹地图' },
-              ]}
-            />
-          }
-        />
-        <h2 id="user-tab-title" className="text-display-md mt-8 font-normal md:mt-12">
-          {tab === 'trips' ? tripsLabel : '足迹地图'}
-        </h2>
-        <div className="mt-8 md:mt-12">
+      <section className="mt-10 md:mt-12" aria-labelledby="user-tab-title">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <SectionHead
+            id="user-tab-title"
+            eyebrow={tab === 'trips' ? '公开行程' : '点亮地图'}
+            count={tab === 'trips' && trips.data ? `${trips.data.pages[0].total} 段` : undefined}
+            title={tab === 'trips' ? tripsLabel : '3D 足迹地图'}
+          />
+          <FilterLinks<Tab>
+            value={tab}
+            onChange={(t) => {
+              if (t === 'footprints') void loadFootprintsView()
+              setTab(t)
+            }}
+            options={[
+              { value: 'trips', label: tripsLabel },
+              { value: 'footprints', label: '足迹地图' },
+            ]}
+          />
+        </div>
+
+        <div className="mt-7">
           {tab === 'trips' &&
             (trips.isLoading ? (
-              <TripGridSkeleton n={4} />
+              <TripGridSkeleton n={6} />
             ) : trips.isLoadingError ? (
               <LoadError error={trips.error} onRetry={() => trips.refetch()} />
             ) : items.length === 0 ? (
               <EmptyNote
-                title="还没有公开的旅程。"
-                desc={user.is_me ? '把旅程设为公开后，会出现在这里。' : '等 TA 出发，再来看看。'}
-                action={user.is_me ? <TextLink to="/me/trips">去我的旅程</TextLink> : <TextLink to="/">去发现</TextLink>}
+                title="还没有公开的旅程"
+                desc={user.is_me ? '将旅程可见范围设为公开后，会自动展示在这里。' : '期待 TA 的下一段出发。'}
+                action={user.is_me ? <TextLink to="/me/trips">去我的旅程</TextLink> : <TextLink to="/">去发现广场</TextLink>}
               />
             ) : (
               <>
@@ -276,13 +239,13 @@ export default function UserPage() {
               <LoadError error={fp.error} onRetry={() => fp.refetch()} />
             ) : fp.data && fp.data.stats.waypoints > 0 ? (
               <>
-                <FootprintStats data={fp.data} className="mb-8" />
+                <FootprintStats data={fp.data} className="mb-6" />
                 <Suspense fallback={<PageLoader />}>
-                  <FootprintsView data={fp.data} height="h-[46vh] sm:h-[62vh]" />
+                  <FootprintsView data={fp.data} height="h-[48vh] sm:h-[62vh]" />
                 </Suspense>
               </>
             ) : (
-              <EmptyNote title="还没有公开的足迹。" />
+              <EmptyNote title="还没有公开的足迹" />
             ))}
         </div>
       </section>

@@ -78,6 +78,7 @@ export function getResolvedTheme(): ResolvedTheme {
 
 /* ---------------- 字体：每个主题一份 @font-face，用到时才引入 ---------------- */
 const fontLoaders: Record<ThemeId, () => Promise<unknown>> = {
+  glass: () => import('./fonts/glass.css'),
   journal: () => import('./fonts/journal.css'),
   camp: () => import('./fonts/camp.css'),
   coast: () => import('./fonts/coast.css'),

@@ -278,22 +278,24 @@ export default function SpacesPage() {
   const openCreate = (type?: SpaceType) => setCreating({ type })
 
   return (
-    <div className="mx-auto max-w-[90rem] px-4 pt-10 pb-24 md:px-8 md:pt-16 md:pb-32">
-      <header className="animate-slide-up">
-        <LabelRow
-          label="Together · 我们"
-          count={spaces.length ? `${spaces.length} 个空间` : undefined}
-          extra={
-            <Button size="sm" variant="outline" icon={<Plus className="size-3.5" strokeWidth={1.75} />} onClick={() => openCreate()}>
-              新建空间
-            </Button>
-          }
-        />
-        <div className="mt-8 grid gap-x-8 gap-y-4 md:mt-12 lg:grid-cols-12 lg:items-end">
-          <h1 className="text-display-lg lg:col-span-6">我们</h1>
-          <p className="max-w-xl text-[14.5px] leading-[1.8] text-pretty text-ink-500 lg:col-span-6 lg:pb-1.5">
-            和不同的人，各有一个空间：情侣、闺蜜、家人、老朋友……一起规划、一起打卡，把走过的地方记在同一张地图上。
+    <div className="mx-auto max-w-7xl px-4 pt-8 pb-20 sm:px-6 md:pt-12 lg:px-8">
+      <header className="animate-slide-up flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="max-w-2xl">
+          <div className="mb-2 flex items-center gap-2">
+            <span className="eyebrow !text-brand-600">共享足迹空间</span>
+            {spaces.length > 0 && (
+              <span className="font-num rounded-full bg-ink-100/90 px-2.5 py-0.5 text-xs text-ink-500">{spaces.length} 个空间</span>
+            )}
+          </div>
+          <h1 className="text-display-lg tracking-tight text-ink-900">我们</h1>
+          <p className="mt-2.5 max-w-xl text-[14.5px] leading-relaxed text-pretty text-ink-500">
+            与伴侣、挚友或家人分别建立独立空间：共同规划行程、实时打卡，把走过的城市汇聚在同一张地图上。
           </p>
+        </div>
+        <div className="shrink-0">
+          <Button size="md" icon={<Plus className="size-4" strokeWidth={2} />} onClick={() => openCreate()}>
+            新建空间
+          </Button>
         </div>
       </header>
 
