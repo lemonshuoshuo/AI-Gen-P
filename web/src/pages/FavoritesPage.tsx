@@ -16,28 +16,31 @@ export default function FavoritesPage() {
   const total = q.data?.pages[0]?.total
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pt-8 pb-20 sm:px-6 md:pt-12 lg:px-8 [font-variant-numeric:lining-nums]">
+    <div className="mx-auto max-w-[90rem] px-4 pt-12 pb-24 [font-variant-numeric:lining-nums] md:px-8 md:pt-20 md:pb-32">
       <PageHead
-        eyebrow="灵感收藏夹"
+        eyebrow="Saved · 收藏夹"
         meta={total ? `${total} 段` : undefined}
         title="我的收藏"
         dek={
           total ? (
             <>
-              已收藏 <span className="font-num font-semibold text-ink-900">{total}</span> 段心动旅程，随时引用路线出发。
+              收藏了 <span className="font-num text-ink-900">{total}</span> 段旅程，慢慢看，慢慢出发
             </>
           ) : (
-            '把喜欢的路线攻略和游记收藏起来，留给下一次出发。'
+            '喜欢的路线和游记，收藏起来慢慢看'
           )
         }
       />
-      <div className="mt-8 md:mt-10">
+      <div className="mt-12 md:mt-16">
         {q.isLoading ? (
           <TripGridSkeleton />
         ) : q.isLoadingError ? (
           <LoadError error={q.error} onRetry={() => q.refetch()} />
         ) : trips.length === 0 ? (
-          <EmptyNote title="还没有收藏的旅程" desc="浏览旅程详情页时点击「收藏」，即可在这里快速找回。" action={<TextLink to="/">去发现广场</TextLink>} />
+          // 空状态：页头细线之下左对齐的一行宋体 + 说明 + 文字链接
+          <div className="border-t border-ink-200 pt-10 md:pt-14">
+            <EmptyNote title="还没有收藏。" desc="在旅程详情页点「收藏」，就能在这里找到它。" action={<TextLink to="/">去发现</TextLink>} />
+          </div>
         ) : (
           <>
             <TripGrid trips={trips} />
